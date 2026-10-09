@@ -18,6 +18,24 @@ export type WorkerDependencies = {
   log?: (event: string, jobId?: string, result?: string) => void;
 };
 
+export type SummaryJob = {
+  jobId: string;
+  meetingId: string;
+  ownerId: string;
+  transcript: string;
+  attempts: number;
+  leaseToken: string;
+};
+
+export type SummaryWorkerDependencies = {
+  claimJob: () => Promise<SummaryJob | null>;
+  renewLease: (job: SummaryJob) => Promise<boolean>;
+  summarize: (job: SummaryJob, signal: AbortSignal) => Promise<unknown>;
+  completeJob: (job: SummaryJob, notes: unknown) => Promise<boolean>;
+  failJob: (job: SummaryJob) => Promise<"retry" | "failed" | "stale">;
+  log?: (event: string, jobId?: string, result?: string) => void;
+};
+
 export type WorkerOnceOptions = {
   signal?: AbortSignal;
   heartbeatIntervalMs?: number;
@@ -87,6 +105,52 @@ export async function processNextTranscriptionJob(
   return true;
 }
 
+export async function processNextSummaryJob(
+  dependencies: SummaryWorkerDependencies,
+  options: WorkerOnceOptions = {},
+): Promise<boolean> {
+  const job = await dependencies.claimJob();
+  if (!job) return false;
+
+  const controller = new AbortController();
+  const abortForShutdown = () => controller.abort();
+  options.signal?.addEventListener("abort", abortForShutdown, { once: true });
+  if (options.signal?.aborted) controller.abort();
+
+  let heartbeatInFlight = false;
+  const heartbeatIntervalMs = options.heartbeatIntervalMs ?? 30_000;
+  const heartbeat = heartbeatIntervalMs > 0
+    ? setInterval(() => {
+        if (heartbeatInFlight || controller.signal.aborted) return;
+        heartbeatInFlight = true;
+        void dependencies.renewLease(job)
+          .then((renewed) => { if (!renewed) controller.abort(); })
+          .catch(() => controller.abort())
+          .finally(() => { heartbeatInFlight = false; });
+      }, heartbeatIntervalMs)
+    : undefined;
+
+  try {
+    if (controller.signal.aborted) throw new Error("worker_stopped");
+    const notes = await dependencies.summarize(job, controller.signal);
+    if (controller.signal.aborted) throw new Error("lease_lost");
+    const completed = await dependencies.completeJob(job, notes);
+    dependencies.log?.(completed ? "summary_completed" : "summary_result_discarded", job.jobId);
+  } catch {
+    try {
+      const result = await dependencies.failJob(job);
+      dependencies.log?.("summary_attempt_finished", job.jobId, result);
+    } catch {
+      dependencies.log?.("summary_state_unavailable", job.jobId);
+    }
+  } finally {
+    if (heartbeat) clearInterval(heartbeat);
+    options.signal?.removeEventListener("abort", abortForShutdown);
+  }
+
+  return true;
+}
+
 export async function runTranscriptionWorker(
   dependencies: WorkerDependencies,
   signal: AbortSignal,
@@ -98,6 +162,35 @@ export async function runTranscriptionWorker(
       if (!processed) await wait(pollIntervalMs, signal);
     } catch {
       dependencies.log?.("worker_queue_unavailable");
+      await wait(pollIntervalMs, signal);
+    }
+  }
+}
+
+export async function runMeetingWorker(
+  transcription: WorkerDependencies,
+  summarization: SummaryWorkerDependencies,
+  signal: AbortSignal,
+  pollIntervalMs = 5_000,
+) {
+  let preferSummary = false;
+  while (!signal.aborted) {
+    try {
+      const first = preferSummary
+        ? await processNextSummaryJob(summarization, { signal })
+        : await processNextTranscriptionJob(transcription, { signal });
+      if (first) {
+        preferSummary = !preferSummary;
+        continue;
+      }
+
+      const second = preferSummary
+        ? await processNextTranscriptionJob(transcription, { signal })
+        : await processNextSummaryJob(summarization, { signal });
+      if (!second) await wait(pollIntervalMs, signal);
+      else preferSummary = !preferSummary;
+    } catch {
+      transcription.log?.("worker_queue_unavailable");
       await wait(pollIntervalMs, signal);
     }
   }

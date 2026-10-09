@@ -51,10 +51,13 @@ export function getMeetingStatusLabel(status: string) {
 export function getMeetingStatusMessage(status: string, errorCode: string | null = null) {
   if (status === "queued") return "Audio tersimpan privat dan menunggu worker.";
   if (status === "transcribing") return "Worker sedang membuat transkrip. Status ini tersimpan dan dapat dilihat kembali setelah halaman dimuat ulang.";
-  if (status === "summarizing") return "Transkrip selesai. Tahap berikutnya akan membuat draf notulen.";
+  if (status === "summarizing") return "Transkrip selesai. Worker sedang menyusun draf notulen yang perlu diperiksa.";
   if (status === "ready") return "Hasil pemrosesan siap ditinjau dan disunting.";
   if (status === "failed" && errorCode === "transcription_failed") {
     return "Transkripsi belum berhasil setelah beberapa percobaan. Audio tetap tersimpan dan tidak terhapus.";
+  }
+  if (status === "failed" && errorCode === "summary_failed") {
+    return "Draf notulen belum berhasil dibuat. Transkrip tetap tersimpan; Anda dapat mencoba membuat draf lagi.";
   }
   if (status === "failed") return "Pemrosesan belum berhasil. Audio tetap tersimpan dan status kegagalan dapat ditinjau.";
   return "Status pemrosesan belum tersedia.";

@@ -39,7 +39,7 @@ sequenceDiagram
     Worker->>Store: Baca audio privat
     Worker->>AI: Minta transkrip
     AI-->>Worker: Transkrip
-    Worker->>DB: Simpan transkrip dan status summarizing
+    Worker->>DB: Simpan transkrip, status summarizing, dan job notulen
     Worker->>AI: Minta draf notulen terstruktur
     AI-->>Worker: Ringkasan, keputusan, tindak lanjut
     Worker->>DB: Simpan draf dan status ready
@@ -75,7 +75,19 @@ Worker mengklaim satu job antrean atau lease kedaluwarsa dengan `FOR UPDATE SKIP
 
 RPC `finalize_meeting_audio` hanya dapat dipanggil dengan service role server, sehingga klien tidak dapat melewati pemeriksaan sesi, kepemilikan, ukuran, dan signature audio yang dilakukan route handler.
 
-`notes_json` berisi `summary`, `decisions[]`, dan `action_items[]`. Setiap keputusan/tugas memuat `evidence_text`; tugas juga memuat `owner` dan `due_date` yang boleh kosong. Skema lengkap ditetapkan saat B0.6. Simpan `raw_transcript` tanpa perubahan, dan gunakan `edited_transcript` untuk revisi pengguna. Perubahan transkrip menandai draf notulen sebagai perlu dibuat ulang.
+`notes_json` mengikuti skema JSON ketat yang dipakai OpenAI Structured Outputs dan TypeScript:
+
+```json
+{
+  "summary": "Ringkasan rapat",
+  "decisions": [{ "decision": "Keputusan", "evidence_text": "Kutipan persis dari transkrip" }],
+  "action_items": [{ "task": "Tindak lanjut", "owner": "", "due_date": "", "evidence_text": "Kutipan persis dari transkrip" }]
+}
+```
+
+Semua properti wajib ada; array boleh kosong. Sebelum disimpan, worker memeriksa bahwa petikan bukti adalah bagian persis transkrip dan bahwa nilai `owner`/`due_date` yang terisi muncul pada petikan tersebut. Instruksi model melarang penambahan fakta, keputusan, tugas, penanggung jawab, atau tenggat yang tidak didukung. UI memberi label “Draf — periksa sebelum digunakan” dan menampilkan petikan bukti di dekat setiap keputusan/tindak lanjut. `raw_transcript` disimpan tanpa perubahan sebagai sumber draf; `edited_transcript` tetap menjadi kolom terpisah untuk revisi pengguna.
+
+Migrasi `supabase/migrations/20261009140000_structured_meeting_notes.sql` membuat job ringkasan dalam transaksi yang menyimpan transkrip, mengantrekan transkrip B0.5 yang telah ada, menambah klaim ber-lease dan penyimpanan idempoten untuk tahap ringkasan, serta menyimpan hanya kode aman `summary_failed` setelah tiga percobaan gagal. Kegagalan ringkasan tidak menghapus transkrip. Pemilik dapat mengantrekan ulang draf melalui RPC yang memeriksa `auth.uid()`, status gagal, dan kepemilikan rapat.
 
 ## Keamanan dan privasi
 
@@ -92,6 +104,7 @@ RPC `finalize_meeting_audio` hanya dapat dipanggil dengan service role server, s
 - File yang lebih besar ditolak dengan penjelasan. Tidak ada pemecahan otomatis di MVP.
 - Worker memakai klaim job atomik, lease, batas tiga percobaan, dan idempotensi agar restart tidak menggandakan atau menimpa transkrip.
 - Jika transkripsi gagal, status `failed` dan audio tetap tersedia untuk percobaan ulang. Pesan dan log tidak memuat isi respons provider atau data rapat.
+- Jika pembuatan draf gagal, transkrip tetap tersedia, `notes_json` tidak ditimpa, dan pemilik dapat mencoba kembali tahap ringkasan tanpa mengunggah audio atau membuat rapat lain.
 - Menjalankan worker memerlukan proses Node yang terus hidup, terpisah dari web. Deployment serverless murni tanpa worker terpisah tidak memenuhi desain ini.
 
 ## Konfigurasi

@@ -1,7 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
+import { requestMeetingNotes } from "../src/lib/worker/openai-summary";
 import { requestTranscription } from "../src/lib/worker/openai-transcription";
+import type { MeetingNotesDraft } from "../src/lib/meetings/notes";
 import {
-  runTranscriptionWorker,
+  runMeetingWorker,
+  type SummaryJob,
+  type SummaryWorkerDependencies,
   type TranscriptionJob,
   type WorkerDependencies,
 } from "../src/lib/worker/transcription";
@@ -33,6 +37,14 @@ type ClaimedJobRow = {
   audio_path: string;
   audio_mime: string;
   audio_size: number;
+  attempts: number;
+  lease_token: string;
+};
+type ClaimedSummaryJobRow = {
+  job_id: string;
+  meeting_id: string;
+  owner_id: string;
+  raw_transcript: string;
   attempts: number;
   lease_token: string;
 };
@@ -137,6 +149,82 @@ function createWorkerDependencies(
   };
 }
 
+function parseClaimedSummaryJob(value: unknown): SummaryJob | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const row = value[0] as Partial<ClaimedSummaryJobRow>;
+  if (
+    typeof row.job_id !== "string" || typeof row.meeting_id !== "string" ||
+    typeof row.owner_id !== "string" || typeof row.raw_transcript !== "string" ||
+    !row.raw_transcript.trim() || typeof row.attempts !== "number" ||
+    !Number.isSafeInteger(row.attempts) || typeof row.lease_token !== "string"
+  ) {
+    throw new Error("invalid_claimed_summary_job");
+  }
+  return {
+    jobId: row.job_id,
+    meetingId: row.meeting_id,
+    ownerId: row.owner_id,
+    transcript: row.raw_transcript,
+    attempts: row.attempts,
+    leaseToken: row.lease_token,
+  };
+}
+
+function createSummaryWorkerDependencies(
+  supabase: SupabaseWorkerClient,
+  apiKey: string,
+  notesModel: string,
+): SummaryWorkerDependencies {
+  return {
+    async claimJob() {
+      const { data, error } = await supabase.rpc("claim_summarization_job", {
+        p_lease_seconds: LEASE_SECONDS,
+        p_max_attempts: MAX_ATTEMPTS,
+      });
+      if (error) throw new Error("summary_queue_unavailable");
+      return parseClaimedSummaryJob(data);
+    },
+    async renewLease(job) {
+      const { data, error } = await supabase.rpc("renew_transcription_job_lease", {
+        p_job_id: job.jobId,
+        p_lease_token: job.leaseToken,
+        p_lease_seconds: LEASE_SECONDS,
+      });
+      if (error) throw new Error("summary_lease_unavailable");
+      return data === true;
+    },
+    async summarize(job, signal) {
+      return requestMeetingNotes({
+        apiKey,
+        model: notesModel,
+        transcript: job.transcript,
+        signal,
+      });
+    },
+    async completeJob(job, notes) {
+      const { data, error } = await supabase.rpc("complete_summarization_job", {
+        p_job_id: job.jobId,
+        p_lease_token: job.leaseToken,
+        p_notes_json: notes as MeetingNotesDraft,
+      });
+      if (error) throw new Error("summary_result_unavailable");
+      return data === true;
+    },
+    async failJob(job) {
+      const { data, error } = await supabase.rpc("fail_summarization_job", {
+        p_job_id: job.jobId,
+        p_lease_token: job.leaseToken,
+        p_max_attempts: MAX_ATTEMPTS,
+      });
+      if (error || (data !== "retry" && data !== "failed" && data !== "stale")) {
+        throw new Error("summary_failure_state_unavailable");
+      }
+      return data;
+    },
+    log,
+  };
+}
+
 async function main() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -149,6 +237,7 @@ async function main() {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
   }) as unknown as SupabaseWorkerClient;
   const transcriptionModel = process.env.OPENAI_TRANSCRIPTION_MODEL?.trim() || "gpt-transcribe";
+  const notesModel = process.env.OPENAI_NOTES_MODEL?.trim() || "gpt-5.4-mini";
   const shutdown = new AbortController();
   const stop = () => {
     log("worker_stopping");
@@ -158,7 +247,11 @@ async function main() {
   process.once("SIGTERM", stop);
 
   log("worker_started");
-  await runTranscriptionWorker(createWorkerDependencies(supabase, apiKey, transcriptionModel), shutdown.signal);
+  await runMeetingWorker(
+    createWorkerDependencies(supabase, apiKey, transcriptionModel),
+    createSummaryWorkerDependencies(supabase, apiKey, notesModel),
+    shutdown.signal,
+  );
   log("worker_stopped");
 }
 

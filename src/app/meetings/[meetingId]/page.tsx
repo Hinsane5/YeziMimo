@@ -2,8 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeleteMeetingForm } from "@/app/meetings/DeleteMeetingForm";
 import { AudioCapturePanel } from "@/app/meetings/AudioCapturePanel";
+import { retryMeetingSummary } from "@/app/meetings/actions";
 import { requireVerifiedUser } from "@/lib/auth";
 import { getMeetingStatusLabel, getMeetingStatusMessage, isMeetingId } from "@/lib/meetings/validation";
+import { isMeetingNotesDraft } from "@/lib/meetings/notes";
 import { getMeetingForOwner } from "@/lib/meetings/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -57,6 +59,7 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
   }
 
   const deleteError = query.error === "delete";
+  const retrySummaryError = query.error === "retry-summary";
 
   return (
     <section className="private-content" aria-labelledby="meeting-detail-title">
@@ -83,6 +86,7 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
           </p>
 
           {deleteError ? <p className="error-message" role="alert">Rapat belum terhapus. Muat ulang halaman dan coba lagi.</p> : null}
+          {retrySummaryError ? <p className="error-message" role="alert">Draf belum dapat dimasukkan kembali ke antrean. Muat ulang halaman dan coba lagi.</p> : null}
 
           <div className="meeting-detail-grid">
             <section className="detail-card" aria-labelledby="audio-title">
@@ -111,9 +115,48 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
             <section className="detail-card detail-card-wide" aria-labelledby="notes-title">
               <p className="eyebrow"><span className="eyebrow-line" /> NOTULEN</p>
               <h2 id="notes-title">Draf notulen</h2>
-              {meeting.notes_json ? (
-                <pre className="notes-preview">{JSON.stringify(meeting.notes_json, null, 2)}</pre>
-              ) : <p>Draf belum tersedia. Setelah dibuat, hasilnya perlu diperiksa dan disunting sebelum digunakan.</p>}
+              {isMeetingNotesDraft(meeting.notes_json) ? (
+                <div className="meeting-notes-draft">
+                  <p className="draft-label">Draf — periksa sebelum digunakan</p>
+                  <h3>Ringkasan</h3>
+                  <p>{meeting.notes_json.summary}</p>
+                  <h3>Keputusan</h3>
+                  {meeting.notes_json.decisions.length ? (
+                    <ul className="meeting-notes-list">
+                      {meeting.notes_json.decisions.map((item) => (
+                        <li key={`${item.decision}:${item.evidence_text}`}>
+                          <p>{item.decision}</p>
+                          <blockquote><span className="evidence-label">Bukti transkrip</span>{item.evidence_text}</blockquote>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p>Belum ada keputusan yang teridentifikasi.</p>}
+                  <h3>Tindak lanjut</h3>
+                  {meeting.notes_json.action_items.length ? (
+                    <ul className="meeting-notes-list">
+                      {meeting.notes_json.action_items.map((item) => (
+                        <li key={`${item.task}:${item.evidence_text}`}>
+                          <p>{item.task}</p>
+                          <p className="meeting-notes-meta">Penanggung jawab: {item.owner || "Belum disebut"} · Tenggat: {item.due_date || "Belum disebut"}</p>
+                          <blockquote><span className="evidence-label">Bukti transkrip</span>{item.evidence_text}</blockquote>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p>Belum ada tindak lanjut yang teridentifikasi.</p>}
+                </div>
+              ) : meeting.notes_json ? (
+                <p>Draf tersimpan, tetapi formatnya belum dapat ditampilkan. Periksa kembali hasil pemrosesan.</p>
+              ) : (
+                <>
+                  <p>Draf belum tersedia. Setelah dibuat, hasilnya perlu diperiksa dan disunting sebelum digunakan.</p>
+                  {meeting.error_code === "summary_failed" ? (
+                    <form action={retryMeetingSummary}>
+                      <input type="hidden" name="meetingId" value={meeting.id} />
+                      <button className="quiet-button summary-retry-button" type="submit">Coba buat draf lagi</button>
+                    </form>
+                  ) : null}
+                </>
+              )}
             </section>
           </div>
 

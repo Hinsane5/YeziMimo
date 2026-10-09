@@ -5,6 +5,7 @@ import { test } from "node:test";
 const migration = readFileSync("supabase/migrations/20261009000000_meetings_and_jobs.sql", "utf8");
 const audioFinalizeMigration = readFileSync("supabase/migrations/20261009120000_finalize_audio_upload.sql", "utf8");
 const transcriptionWorkerMigration = readFileSync("supabase/migrations/20261009130000_transcription_worker.sql", "utf8");
+const meetingNotesMigration = readFileSync("supabase/migrations/20261009140000_structured_meeting_notes.sql", "utf8");
 
 function getPolicySql(name: string) {
   const start = migration.indexOf(`create policy "${name}"`);
@@ -98,4 +99,20 @@ test("worker migration claims jobs atomically with expiring leases and bounded r
   assert.match(transcriptionWorkerMigration, /status = 'failed', error_code = 'transcription_failed'/i);
   assert.match(transcriptionWorkerMigration, /revoke all on function public\.claim_transcription_job[\s\S]*from public, anon, authenticated/i);
   assert.match(transcriptionWorkerMigration, /grant execute on function public\.complete_transcription_job[\s\S]*to service_role/i);
+});
+
+test("structured notes jobs are created atomically, protect evidence, and allow owner-scoped retry", () => {
+  assert.match(meetingNotesMigration, /create or replace function public\.enqueue_summary_after_transcription/i);
+  assert.match(meetingNotesMigration, /after update of raw_transcript on public\.meetings/i);
+  assert.match(meetingNotesMigration, /pick up transcripts created by B0\.5/i);
+  assert.match(meetingNotesMigration, /create or replace function public\.claim_summarization_job/i);
+  assert.match(meetingNotesMigration, /for update of j, m skip locked/i);
+  assert.match(meetingNotesMigration, /create or replace function public\.complete_summarization_job/i);
+  assert.match(meetingNotesMigration, /strpos\(v_transcript, v_item->>'evidence_text'\) = 0/i);
+  assert.match(meetingNotesMigration, /create or replace function public\.fail_summarization_job/i);
+  assert.match(meetingNotesMigration, /status = 'failed', error_code = 'summary_failed'/i);
+  assert.match(meetingNotesMigration, /create or replace function public\.retry_meeting_summary/i);
+  assert.match(meetingNotesMigration, /m\.owner_id = \(select auth\.uid\(\)\)[\s\S]*m\.error_code = 'summary_failed'/i);
+  assert.match(meetingNotesMigration, /grant execute on function public\.retry_meeting_summary\(uuid\) to authenticated/i);
+  assert.match(meetingNotesMigration, /grant execute on function public\.complete_summarization_job\(uuid, uuid, jsonb\) to service_role/i);
 });

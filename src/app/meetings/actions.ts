@@ -72,3 +72,29 @@ export async function deleteMeeting(formData: FormData) {
 
   redirect("/meetings?status=deleted");
 }
+
+export async function retryMeetingSummary(formData: FormData) {
+  await requireVerifiedUser();
+  const meetingId = readTextField(formData, "meetingId");
+
+  if (!isMeetingId(meetingId)) {
+    redirect("/meetings?error=not-found");
+  }
+
+  let retried = false;
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("retry_meeting_summary", {
+      p_meeting_id: meetingId,
+    });
+    retried = !error && data === true;
+  } catch {
+    redirect(`/meetings/${meetingId}?error=retry-summary`);
+  }
+
+  if (!retried) {
+    redirect(`/meetings/${meetingId}?error=retry-summary`);
+  }
+
+  redirect(`/meetings/${meetingId}`);
+}

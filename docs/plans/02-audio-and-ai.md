@@ -33,8 +33,8 @@ Jalankan setelah plan `01-foundation.md` selesai dan tergabung. Gunakan keputusa
 
 ### Task 4: B0.6 — Draf notulen terstruktur
 
-- [ ] Definisikan skema hasil berisi `summary`, `decisions[]`, dan `action_items[]` dengan `evidence_text`; `owner`/`due_date` kosong jika tidak disebut.
-- [ ] Buat draf dengan Responses API dan Structured Outputs dari transkrip yang tersedia.
-- [ ] Pastikan ringkasan gagal tidak menghapus transkrip; tampilkan status gagal dan jalur percobaan ulang.
-- [ ] Tampilkan label draf serta bukti transkrip untuk keputusan dan tindak lanjut.
-- [ ] Perbarui `docs/architecture.md` jika skema data atau alur implementasi berubah.
+- [x] Definisikan skema hasil berisi `summary`, `decisions[]`, dan `action_items[]` dengan `evidence_text`; `owner`/`due_date` kosong jika tidak disebut.
+- [x] Buat draf dengan Responses API dan Structured Outputs dari transkrip yang tersedia.
+- [x] Pastikan ringkasan gagal tidak menghapus transkrip; tampilkan status gagal dan jalur percobaan ulang.
+- [x] Tampilkan label draf serta bukti transkrip untuk keputusan dan tindak lanjut.
+- [x] Perbarui `docs/architecture.md` jika skema data atau alur implementasi berubah.

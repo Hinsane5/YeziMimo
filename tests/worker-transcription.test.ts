@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { requestTranscription, TranscriptionProviderError } from "../src/lib/worker/openai-transcription";
-import { processNextTranscriptionJob, type TranscriptionJob, type WorkerDependencies } from "../src/lib/worker/transcription";
+import { processNextSummaryJob, processNextTranscriptionJob, type SummaryJob, type SummaryWorkerDependencies, type TranscriptionJob, type WorkerDependencies } from "../src/lib/worker/transcription";
 
 const job: TranscriptionJob = {
   jobId: "job-1",
@@ -12,6 +12,14 @@ const job: TranscriptionJob = {
   audioSize: 3,
   attempts: 1,
   leaseToken: "lease-1",
+};
+const summaryJob: SummaryJob = {
+  jobId: "summary-job-1",
+  meetingId: "meeting-1",
+  ownerId: "owner-1",
+  transcript: "Kita rapat hari ini.",
+  attempts: 1,
+  leaseToken: "summary-lease-1",
 };
 
 function dependencies(overrides: Partial<WorkerDependencies> = {}) {
@@ -75,6 +83,49 @@ test("a lost lease aborts transcription and marks that attempt stale", async () 
 
   await processNextTranscriptionJob(value, { heartbeatIntervalMs: 5 });
   assert.deepEqual(calls, ["claim", "transcribe", "fail"]);
+});
+
+test("summary worker stores a draft under its lease and does not log private data", async () => {
+  const calls: string[] = [];
+  const events: string[] = [];
+  const dependencies: SummaryWorkerDependencies = {
+    async claimJob() { calls.push("claim"); return summaryJob; },
+    async renewLease() { calls.push("renew"); return true; },
+    async summarize(claimed, signal) {
+      calls.push(`summarize:${claimed.transcript}:${signal.aborted}`);
+      return { summary: "Draf privat", decisions: [], action_items: [] };
+    },
+    async completeJob(_claimed, notes) { calls.push(`complete:${JSON.stringify(notes)}`); return true; },
+    async failJob() { calls.push("fail"); return "retry"; },
+    log(event) { events.push(event); },
+  };
+
+  assert.equal(await processNextSummaryJob(dependencies, { heartbeatIntervalMs: 0 }), true);
+  assert.deepEqual(calls, [
+    "claim",
+    "summarize:Kita rapat hari ini.:false",
+    'complete:{"summary":"Draf privat","decisions":[],"action_items":[]}',
+  ]);
+  assert.deepEqual(events, ["summary_completed"]);
+  assert.doesNotMatch(JSON.stringify(events), /Draf privat|Kita rapat/);
+});
+
+test("summary failure marks a safe retry state without altering the transcript", async () => {
+  const calls: string[] = [];
+  const events: string[] = [];
+  const dependencies: SummaryWorkerDependencies = {
+    async claimJob() { return summaryJob; },
+    async renewLease() { return true; },
+    async summarize() { calls.push("summarize"); throw new Error("private provider response"); },
+    async completeJob() { calls.push("complete"); return true; },
+    async failJob(claimed) { calls.push(`fail:${claimed.transcript}`); return "failed"; },
+    log(event, _jobId, result) { events.push(`${event}:${result ?? ""}`); },
+  };
+
+  await processNextSummaryJob(dependencies, { heartbeatIntervalMs: 0 });
+  assert.deepEqual(calls, ["summarize", "fail:Kita rapat hari ini."]);
+  assert.deepEqual(events, ["summary_attempt_finished:failed"]);
+  assert.doesNotMatch(JSON.stringify(events), /private provider response|Kita rapat/);
 });
 
 test("OpenAI request sends audio as multipart and accepts only a transcript string", async () => {

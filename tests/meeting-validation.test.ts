@@ -39,8 +39,9 @@ test("meeting identifiers and statuses have safe display fallbacks", () => {
 test("meeting status messages explain durable processing and safe failure states", () => {
   assert.match(getMeetingStatusMessage("queued"), /menunggu worker/);
   assert.match(getMeetingStatusMessage("transcribing"), /dimuat ulang/);
-  assert.match(getMeetingStatusMessage("summarizing"), /Transkrip selesai/);
+  assert.match(getMeetingStatusMessage("summarizing"), /Worker sedang menyusun draf/);
   assert.match(getMeetingStatusMessage("ready"), /siap ditinjau/);
   assert.match(getMeetingStatusMessage("failed", "transcription_failed"), /Audio tetap tersimpan/);
+  assert.match(getMeetingStatusMessage("failed", "summary_failed"), /Transkrip tetap tersimpan/);
   assert.doesNotMatch(getMeetingStatusMessage("failed", "provider_token_xyz"), /provider_token_xyz/);
 });
