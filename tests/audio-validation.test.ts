@@ -146,3 +146,14 @@ test("server-side content sniffing validates audio tracks and rejects video cont
   assert.equal(detectAudioContentType(new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45])), null);
   assert.equal(detectAudioContentType(new Uint8Array([0x00, 0x01, 0x02, 0x03])), null);
 });
+
+test("server-side MP4 sniffing rejects files with excessive box counts", () => {
+  const boxes = new Uint8Array(10_000 * 8);
+  const view = new DataView(boxes.buffer);
+  for (let offset = 0; offset < boxes.length; offset += 8) {
+    view.setUint32(offset, 8, false);
+    boxes.set(new TextEncoder().encode("free"), offset + 4);
+  }
+
+  assert.equal(detectAudioContentType(concatBytes(makeMp4("soun"), boxes)), null);
+});

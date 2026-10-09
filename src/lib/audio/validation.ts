@@ -112,6 +112,9 @@ export function validateAudioUploadMetadata(file: AudioFileMetadata): AudioUploa
 }
 
 type IsoBox = { type: string; payloadStart: number; end: number };
+type IsoBoxParseBudget = { count: number };
+
+const MAX_ISO_BOXES_PER_FILE = 10_000;
 
 function readAscii(bytes: Uint8Array, start: number, length: number) {
   return String.fromCharCode(...bytes.subarray(start, start + length));
@@ -139,41 +142,53 @@ function readIsoBox(bytes: Uint8Array, start: number, limit: number): IsoBox | n
   };
 }
 
-function readIsoBoxes(bytes: Uint8Array, start: number, end: number): IsoBox[] | null {
-  const boxes: IsoBox[] = [];
+function forEachIsoBox(
+  bytes: Uint8Array,
+  start: number,
+  end: number,
+  budget: IsoBoxParseBudget,
+  visit: (box: IsoBox) => boolean | undefined,
+): boolean {
   let offset = start;
   while (offset < end) {
+    budget.count += 1;
+    if (budget.count > MAX_ISO_BOXES_PER_FILE) return false;
     const box = readIsoBox(bytes, offset, end);
-    if (!box) return null;
-    boxes.push(box);
+    if (!box || visit(box) === false) return false;
     offset = box.end;
   }
-  return offset === end ? boxes : null;
+  return offset === end;
 }
 
 function detectAudioOnlyMp4(bytes: Uint8Array) {
-  const topLevel = readIsoBoxes(bytes, 0, bytes.length);
-  if (!topLevel?.some((box) => box.type === "ftyp")) return null;
-  const movie = topLevel.find((box) => box.type === "moov");
-  if (!movie) return null;
+  const budget: IsoBoxParseBudget = { count: 0 };
+  const topLevel = { hasFileType: false, movie: null as IsoBox | null };
+  const topLevelValid = forEachIsoBox(bytes, 0, bytes.length, budget, (box) => {
+    if (box.type === "ftyp") topLevel.hasFileType = true;
+    if (!topLevel.movie && box.type === "moov") topLevel.movie = box;
+  });
+  if (!topLevelValid || !topLevel.hasFileType || !topLevel.movie) return null;
+  const movie = topLevel.movie;
 
-  const movieBoxes = readIsoBoxes(bytes, movie.payloadStart, movie.end);
-  if (!movieBoxes) return null;
   let hasAudio = false;
   let hasVideo = false;
-  for (const track of movieBoxes.filter((box) => box.type === "trak")) {
-    const trackBoxes = readIsoBoxes(bytes, track.payloadStart, track.end);
-    if (!trackBoxes) return null;
-    for (const media of trackBoxes.filter((box) => box.type === "mdia")) {
-      const mediaBoxes = readIsoBoxes(bytes, media.payloadStart, media.end);
-      if (!mediaBoxes) return null;
-      const handler = mediaBoxes.find((box) => box.type === "hdlr");
-      if (!handler || handler.payloadStart + 12 > handler.end) continue;
+  const movieValid = forEachIsoBox(bytes, movie.payloadStart, movie.end, budget, (track) => {
+    if (track.type !== "trak") return;
+    return forEachIsoBox(bytes, track.payloadStart, track.end, budget, (media) => {
+      if (media.type !== "mdia") return;
+      const selectedHandler: { box: IsoBox | null } = { box: null };
+      const mediaValid = forEachIsoBox(bytes, media.payloadStart, media.end, budget, (box) => {
+        if (!selectedHandler.box && box.type === "hdlr") selectedHandler.box = box;
+      });
+      if (!mediaValid) return false;
+      const handler = selectedHandler.box;
+      if (!handler || handler.payloadStart + 12 > handler.end) return;
       const handlerType = readAscii(bytes, handler.payloadStart + 8, 4);
       if (handlerType === "soun") hasAudio = true;
       if (handlerType === "vide") hasVideo = true;
-    }
-  }
+    });
+  });
+  if (!movieValid) return null;
   return hasAudio && !hasVideo ? "audio/mp4" : null;
 }
 
