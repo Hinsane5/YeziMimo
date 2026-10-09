@@ -13,7 +13,6 @@ YeziMimo adalah aplikasi web untuk mengubah rekaman rapat menjadi transkrip dan 
 | [Architecture](docs/architecture.md) | Diagram, komponen, data, keamanan, dan batasan teknis |
 | [Backlog](docs/backlog.md) | Urutan pekerjaan B0.0–B0.9 dan pekerjaan lanjutan |
 | [AGENTS.md](AGENTS.md) | Aturan kerja untuk coding agent |
-| [Ralphex plans](docs/plans/) | Plan implementasi yang dapat dibaca Ralphex |
 
 ## Stack yang dipilih
 
@@ -23,7 +22,7 @@ YeziMimo adalah aplikasi web untuk mengubah rekaman rapat menjadi transkrip dan 
 - OpenAI File Transcription API untuk transkrip; model teks dengan Structured Outputs untuk draf notulen.
 - Node.js worker terpisah untuk memproses antrean transkripsi dan pembuatan notulen.
 
-Pilihan dan alasannya dijelaskan di [arsitektur](docs/architecture.md). Ralphex hanya alat untuk membangun proyek; Ralphex bukan komponen aplikasi saat berjalan.
+Pilihan dan alasannya dijelaskan di [arsitektur](docs/architecture.md).
 
 ## Menjalankan aplikasi lokal
 
@@ -35,7 +34,18 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Buka `http://localhost:3000`. Halaman awal menunjukkan apakah variabel Supabase dan worker sudah diisi. Pemeriksaan ini hanya memeriksa keberadaan variabel, bukan menghubungi layanan. Isi `.env.local` dengan URL proyek Supabase dan publishable key dari pengaturan API proyek. Buka Authentication → Users di dashboard Supabase untuk membuat akun, lalu masuk melalui `/login`. Jika Supabase belum disiapkan, halaman masuk menampilkan variabel yang perlu diisi. File `.env.local` diabaikan Git. Kunci service role dan OpenAI hanya boleh digunakan di server/worker; autentikasi web hanya memakai publishable key. Model dapat memakai nilai bawaan pada `.env.example`.
+Buka `http://localhost:3000`. Halaman awal menunjukkan apakah variabel Supabase dan worker sudah diisi. Pemeriksaan ini hanya memeriksa keberadaan variabel, bukan menghubungi layanan. Buka Authentication → Users di dashboard Supabase untuk membuat akun, lalu masuk melalui `/login`. Jika Supabase belum disiapkan, halaman masuk menampilkan variabel yang perlu diisi. File `.env.local` diabaikan Git. Kunci service role dan OpenAI hanya boleh digunakan di server/worker; autentikasi web hanya memakai publishable key. Model dapat memakai nilai bawaan pada `.env.example`.
+
+Untuk tahap aplikasi sekarang, isi dua nilai Supabase ini di `.env.local`:
+
+```dotenv
+NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+```
+
+Ambil URL dan publishable key dari halaman API proyek Supabase. Ganti contoh di atas dengan nilai proyekmu. Jangan bagikan `SUPABASE_SERVICE_ROLE_KEY` atau `OPENAI_API_KEY`.
+
+`SUPABASE_SERVICE_ROLE_KEY` dan `OPENAI_API_KEY` baru diperlukan saat worker dibuat di B0.5. Simpan keduanya hanya di `.env.local` untuk penggunaan server/worker; jangan beri awalan `NEXT_PUBLIC_`. Nama model sudah memiliki nilai bawaan di `.env.example`, jadi tidak perlu diubah.
 
 Sesi Auth disimpan dalam cookie melalui `@supabase/ssr`. Proxy Next.js menyegarkan sesi, sedangkan layout halaman rapat memverifikasi klaim pengguna di server sebelum menampilkan konten privat. Koneksi Supabase sungguhan memerlukan proyek dan kredensial pengembang.
 
@@ -64,20 +74,6 @@ Validasi dapat berjalan tanpa kredensial layanan. `npm run worker` saat ini hany
 5. Simpan atau unduh notulen sebagai teks/Markdown.
 
 Perekaman mikrofon membutuhkan izin pengguna dan konteks aman (`localhost` atau HTTPS). Rekaman dari Zoom/Meet diunggah sebagai file; MVP tidak menangkap suara tab atau menyelenggarakan panggilan rapat.
-
-## Menjalankan implementasi dengan Ralphex
-
-Ralphex menjalankan plan dari **root repository Git** dan membutuhkan Ralphex serta Codex CLI. Ikuti [petunjuk instalasi Ralphex](https://github.com/umputun/ralphex#installation), lalu jalankan plan berikut secara berurutan dari root repository:
-
-```bash
-ralphex --codex docs/plans/01-foundation.md
-ralphex --codex docs/plans/02-audio-and-ai.md
-ralphex --codex docs/plans/03-review-and-release.md
-```
-
-Plan menggunakan format `### Task N:` dan checkbox sesuai [format resmi Ralphex](https://github.com/umputun/ralphex#plan-file-format). Ralphex membuat branch dan commit otomatis. Selesaikan serta gabungkan plan sebelumnya sebelum menjalankan plan berikutnya. Repo harus memiliki commit awal agar branch dapat dibuat.
-
-Sebelum integrasi sungguhan, siapkan proyek Supabase dan kunci OpenAI. Nilai lingkungan yang akan dipakai aplikasi tercantum di [arsitektur](docs/architecture.md#konfigurasi). Jangan menyimpan kunci ke Git. Implementasi dan verifikasi layanan eksternal membutuhkan kredensial milik pengembang; plan tetap harus memungkinkan lint dan typecheck tanpa kredensial.
 
 ## Definisi selesai
 
