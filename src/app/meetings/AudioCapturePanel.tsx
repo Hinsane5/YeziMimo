@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Upload } from "tus-js-client";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { createResumableUploadFingerprint } from "@/lib/audio/upload-fingerprint";
 import {
   formatAudioDuration,
   getAudioExtensionForMimeType,
@@ -237,6 +238,7 @@ export function AudioCapturePanel({ meetingId }: { meetingId: string }) {
     return new Promise<void>((resolve, reject) => {
       const upload = new Upload(file, {
         endpoint: ticket.resumableEndpoint,
+        fingerprint: createResumableUploadFingerprint,
         retryDelays: [0, 3000, 5000, 10000, 20000],
         headers: {
           "x-signature": ticket.token,

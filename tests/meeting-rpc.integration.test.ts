@@ -13,6 +13,7 @@ const migrationFiles = [
   "20261009130000_transcription_worker.sql",
   "20261009140000_structured_meeting_notes.sql",
   "20261009150000_release_jobs_on_worker_shutdown.sql",
+  "20261009160000_restrict_client_job_enqueue.sql",
 ];
 
 const bootstrapSql = `
@@ -86,6 +87,8 @@ test("PostgreSQL job RPCs enforce idempotency, exclusive claims, leases, retries
   skip: !databaseUrl ? "Set MEETING_TEST_DATABASE_URL to a disposable PostgreSQL database." : false,
 }, async () => {
   await runMigrations();
+  assert.equal(await query("select has_table_privilege('authenticated', 'public.jobs', 'INSERT')"), "f");
+  assert.equal(await query("select count(*) from pg_catalog.pg_policies where schemaname = 'public' and tablename = 'jobs' and policyname = 'Owners can enqueue jobs for their meetings'"), "0");
   const ownerId = randomUUID();
   const otherOwnerId = randomUUID();
   const prefix = `rpc-test-${randomUUID()}`;

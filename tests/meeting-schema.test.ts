@@ -7,6 +7,7 @@ const audioFinalizeMigration = readFileSync("supabase/migrations/20261009120000_
 const transcriptionWorkerMigration = readFileSync("supabase/migrations/20261009130000_transcription_worker.sql", "utf8");
 const meetingNotesMigration = readFileSync("supabase/migrations/20261009140000_structured_meeting_notes.sql", "utf8");
 const shutdownReleaseMigration = readFileSync("supabase/migrations/20261009150000_release_jobs_on_worker_shutdown.sql", "utf8");
+const jobEnqueueRestrictionMigration = readFileSync("supabase/migrations/20261009160000_restrict_client_job_enqueue.sql", "utf8");
 
 function getPolicySql(name: string) {
   const start = migration.indexOf(`create policy "${name}"`);
@@ -23,9 +24,9 @@ test("meeting and job schema constrains statuses and protects rows with RLS", ()
   assert.match(migration, /alter table public\.jobs enable row level security/i);
   assert.match(migration, /owner_id = \(select auth\.uid\(\)\)/);
   assert.match(migration, /meetings\.owner_id = \(select auth\.uid\(\)\)/);
-  assert.match(migration, /owners can enqueue jobs for their meetings/i);
-  assert.match(migration, /jobs\.kind = 'transcribe' and meetings\.audio_path is not null/i);
-  assert.match(migration, /jobs\.kind = 'summarize' and meetings\.raw_transcript is not null/i);
+  assert.doesNotMatch(migration, /create policy "Owners can enqueue jobs for their meetings"/i);
+  assert.match(migration, /grant select on public\.jobs to authenticated/i);
+  assert.doesNotMatch(migration, /grant select, insert on public\.jobs to authenticated/i);
 });
 
 test("audio bucket is private and Storage policies validate owner and meeting path", () => {
@@ -49,9 +50,9 @@ test("meeting and job policies scope each authenticated operation to the owner",
   assert.match(getPolicySql("Owners can delete their meetings"), /for delete to authenticated[\s\S]*using \(owner_id = \(select auth\.uid\(\)\)\)/i);
 
   const readJobsPolicy = getPolicySql("Owners can read jobs for their meetings");
-  const enqueueJobsPolicy = getPolicySql("Owners can enqueue jobs for their meetings");
   assert.match(readJobsPolicy, /meetings\.id = jobs\.meeting_id[\s\S]*meetings\.owner_id = \(select auth\.uid\(\)\)/i);
-  assert.match(enqueueJobsPolicy, /status = 'queued'[\s\S]*meetings\.owner_id = \(select auth\.uid\(\)\)/i);
+  assert.match(jobEnqueueRestrictionMigration, /drop policy if exists "Owners can enqueue jobs for their meetings" on public\.jobs/i);
+  assert.match(jobEnqueueRestrictionMigration, /revoke insert on public\.jobs from public, anon, authenticated/i);
 });
 
 test("every authenticated Storage operation checks the owner and meeting path", () => {
