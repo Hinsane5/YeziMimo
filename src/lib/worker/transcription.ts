@@ -14,6 +14,7 @@ export type WorkerDependencies = {
   renewLease: (job: TranscriptionJob) => Promise<boolean>;
   transcribe: (job: TranscriptionJob, signal: AbortSignal) => Promise<string>;
   completeJob: (job: TranscriptionJob, transcript: string) => Promise<boolean>;
+  releaseJob: (job: TranscriptionJob) => Promise<boolean>;
   failJob: (job: TranscriptionJob) => Promise<"retry" | "failed" | "stale">;
   log?: (event: string, jobId?: string, result?: string) => void;
 };
@@ -32,6 +33,7 @@ export type SummaryWorkerDependencies = {
   renewLease: (job: SummaryJob) => Promise<boolean>;
   summarize: (job: SummaryJob, signal: AbortSignal) => Promise<unknown>;
   completeJob: (job: SummaryJob, notes: unknown) => Promise<boolean>;
+  releaseJob: (job: SummaryJob) => Promise<boolean>;
   failJob: (job: SummaryJob) => Promise<"retry" | "failed" | "stale">;
   log?: (event: string, jobId?: string, result?: string) => void;
 };
@@ -61,6 +63,7 @@ export async function processNextTranscriptionJob(
   dependencies: WorkerDependencies,
   options: WorkerOnceOptions = {},
 ): Promise<boolean> {
+  if (options.signal?.aborted) return false;
   const job = await dependencies.claimJob();
   if (!job) return false;
 
@@ -91,11 +94,20 @@ export async function processNextTranscriptionJob(
     const completed = await dependencies.completeJob(job, transcript);
     dependencies.log?.(completed ? "transcription_completed" : "transcription_result_discarded", job.jobId);
   } catch {
-    try {
-      const result = await dependencies.failJob(job);
-      dependencies.log?.("transcription_attempt_finished", job.jobId, result);
-    } catch {
-      dependencies.log?.("transcription_state_unavailable", job.jobId);
+    if (options.signal?.aborted) {
+      try {
+        const released = await dependencies.releaseJob(job);
+        dependencies.log?.(released ? "transcription_shutdown_released" : "transcription_shutdown_release_stale", job.jobId);
+      } catch {
+        dependencies.log?.("transcription_shutdown_release_unavailable", job.jobId);
+      }
+    } else {
+      try {
+        const result = await dependencies.failJob(job);
+        dependencies.log?.("transcription_attempt_finished", job.jobId, result);
+      } catch {
+        dependencies.log?.("transcription_state_unavailable", job.jobId);
+      }
     }
   } finally {
     if (heartbeat) clearInterval(heartbeat);
@@ -109,6 +121,7 @@ export async function processNextSummaryJob(
   dependencies: SummaryWorkerDependencies,
   options: WorkerOnceOptions = {},
 ): Promise<boolean> {
+  if (options.signal?.aborted) return false;
   const job = await dependencies.claimJob();
   if (!job) return false;
 
@@ -137,11 +150,20 @@ export async function processNextSummaryJob(
     const completed = await dependencies.completeJob(job, notes);
     dependencies.log?.(completed ? "summary_completed" : "summary_result_discarded", job.jobId);
   } catch {
-    try {
-      const result = await dependencies.failJob(job);
-      dependencies.log?.("summary_attempt_finished", job.jobId, result);
-    } catch {
-      dependencies.log?.("summary_state_unavailable", job.jobId);
+    if (options.signal?.aborted) {
+      try {
+        const released = await dependencies.releaseJob(job);
+        dependencies.log?.(released ? "summary_shutdown_released" : "summary_shutdown_release_stale", job.jobId);
+      } catch {
+        dependencies.log?.("summary_shutdown_release_unavailable", job.jobId);
+      }
+    } else {
+      try {
+        const result = await dependencies.failJob(job);
+        dependencies.log?.("summary_attempt_finished", job.jobId, result);
+      } catch {
+        dependencies.log?.("summary_state_unavailable", job.jobId);
+      }
     }
   } finally {
     if (heartbeat) clearInterval(heartbeat);

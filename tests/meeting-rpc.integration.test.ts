@@ -12,6 +12,7 @@ const migrationFiles = [
   "20261009120000_finalize_audio_upload.sql",
   "20261009130000_transcription_worker.sql",
   "20261009140000_structured_meeting_notes.sql",
+  "20261009150000_release_jobs_on_worker_shutdown.sql",
 ];
 
 const bootstrapSql = `
@@ -141,6 +142,28 @@ test("PostgreSQL job RPCs enforce idempotency, exclusive claims, leases, retries
     assert.equal(retryAsOwner.split("\n").at(-1), "t");
     assert.equal(await query(`select status || ':' || coalesce(error_code, '') from public.meetings where id = '${concurrentMeetingId}'`), "summarizing:");
     assert.equal(await query(`select status || ':' || attempts from public.jobs where meeting_id = '${concurrentMeetingId}' and kind = 'summarize'`), "queued:0");
+    await query(`update public.jobs set status = 'completed' where meeting_id = '${concurrentMeetingId}' and kind = 'summarize'`);
+
+    const releaseMeetingId = await insertMeeting(ownerId, `${prefix}-shutdown-release`);
+    meetingIds.push(releaseMeetingId);
+    await finalizeAudio(ownerId, releaseMeetingId);
+    const [releaseJobId, releaseToken] = (await query(claimSql("claim_transcription_job"))).split(":");
+    assert.ok(releaseJobId && releaseToken);
+    assert.equal(await query(`select public.release_processing_job('${releaseJobId}', '00000000-0000-0000-0000-000000000000')`), "f");
+    assert.equal(await query(`select public.release_processing_job('${releaseJobId}', '${releaseToken}')`), "t");
+    assert.equal(await query(`select status || ':' || attempts from public.jobs where id = '${releaseJobId}'`), "queued:0");
+    assert.equal(await query(`select status from public.meetings where id = '${releaseMeetingId}'`), "queued");
+
+    const [transcribeAgainId, transcribeAgainToken] = (await query(claimSql("claim_transcription_job"))).split(":");
+    assert.equal(transcribeAgainId, releaseJobId);
+    assert.ok(transcribeAgainToken);
+    assert.equal(await query(`select public.complete_transcription_job('${transcribeAgainId}', '${transcribeAgainToken}', 'Transkrip untuk uji pelepasan.')`), "t");
+    const [summaryReleaseJobId, summaryReleaseToken] = (await query(claimSql("claim_summarization_job"))).split(":");
+    assert.ok(summaryReleaseJobId && summaryReleaseToken);
+    assert.equal(await query(`select public.release_processing_job('${summaryReleaseJobId}', '${summaryReleaseToken}')`), "t");
+    assert.equal(await query(`select meeting_id from public.jobs where id = '${summaryReleaseJobId}'`), releaseMeetingId);
+    assert.equal(await query(`select status || ':' || attempts from public.jobs where id = '${summaryReleaseJobId}'`), "queued:0");
+    assert.equal(await query(`select status from public.meetings where id = '${releaseMeetingId}'`), "summarizing");
   } finally {
     if (meetingIds.length) await query(`delete from public.meetings where id in (${meetingIds.map((id) => `'${id}'`).join(",")})`);
     await query(`delete from auth.users where id in ('${ownerId}', '${otherOwnerId}')`);

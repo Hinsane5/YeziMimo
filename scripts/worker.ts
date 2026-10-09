@@ -134,6 +134,14 @@ function createWorkerDependencies(
       if (error) throw new Error("result_unavailable");
       return data === true;
     },
+    async releaseJob(job) {
+      const { data, error } = await supabase.rpc("release_processing_job", {
+        p_job_id: job.jobId,
+        p_lease_token: job.leaseToken,
+      });
+      if (error) throw new Error("shutdown_release_unavailable");
+      return data === true;
+    },
     async failJob(job) {
       const { data, error } = await supabase.rpc("fail_transcription_job", {
         p_job_id: job.jobId,
@@ -208,6 +216,14 @@ function createSummaryWorkerDependencies(
         p_notes_json: notes as MeetingNotesDraft,
       });
       if (error) throw new Error("summary_result_unavailable");
+      return data === true;
+    },
+    async releaseJob(job) {
+      const { data, error } = await supabase.rpc("release_processing_job", {
+        p_job_id: job.jobId,
+        p_lease_token: job.leaseToken,
+      });
+      if (error) throw new Error("summary_shutdown_release_unavailable");
       return data === true;
     },
     async failJob(job) {

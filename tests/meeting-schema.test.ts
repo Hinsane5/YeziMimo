@@ -6,6 +6,7 @@ const migration = readFileSync("supabase/migrations/20261009000000_meetings_and_
 const audioFinalizeMigration = readFileSync("supabase/migrations/20261009120000_finalize_audio_upload.sql", "utf8");
 const transcriptionWorkerMigration = readFileSync("supabase/migrations/20261009130000_transcription_worker.sql", "utf8");
 const meetingNotesMigration = readFileSync("supabase/migrations/20261009140000_structured_meeting_notes.sql", "utf8");
+const shutdownReleaseMigration = readFileSync("supabase/migrations/20261009150000_release_jobs_on_worker_shutdown.sql", "utf8");
 
 function getPolicySql(name: string) {
   const start = migration.indexOf(`create policy "${name}"`);
@@ -115,4 +116,14 @@ test("structured notes jobs are created atomically, protect evidence, and allow 
   assert.match(meetingNotesMigration, /m\.owner_id = \(select auth\.uid\(\)\)[\s\S]*m\.error_code = 'summary_failed'/i);
   assert.match(meetingNotesMigration, /grant execute on function public\.retry_meeting_summary\(uuid\) to authenticated/i);
   assert.match(meetingNotesMigration, /grant execute on function public\.complete_summarization_job\(uuid, uuid, jsonb\) to service_role/i);
+});
+
+test("worker shutdown releases only its active lease without consuming a retry", () => {
+  assert.match(shutdownReleaseMigration, /create or replace function public\.release_processing_job/i);
+  assert.match(shutdownReleaseMigration, /security definer[\s\S]*set search_path = ''/i);
+  assert.match(shutdownReleaseMigration, /attempts = greatest\(j\.attempts - 1, 0\)/i);
+  assert.match(shutdownReleaseMigration, /j\.lease_token = p_lease_token/i);
+  assert.match(shutdownReleaseMigration, /set status = case when v_kind = 'transcribe' then 'queued' else 'summarizing' end/i);
+  assert.match(shutdownReleaseMigration, /revoke all on function public\.release_processing_job[\s\S]*from public, anon, authenticated/i);
+  assert.match(shutdownReleaseMigration, /grant execute on function public\.release_processing_job[\s\S]*to service_role/i);
 });

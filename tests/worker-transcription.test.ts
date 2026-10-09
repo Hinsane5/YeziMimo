@@ -29,6 +29,7 @@ function dependencies(overrides: Partial<WorkerDependencies> = {}) {
     async renewLease() { calls.push("renew"); return true; },
     async transcribe() { calls.push("transcribe"); return "Kita rapat hari ini."; },
     async completeJob(_job, transcript) { calls.push(`complete:${transcript}`); return true; },
+    async releaseJob() { calls.push("release"); return true; },
     async failJob() { calls.push("fail"); return "retry"; },
     ...overrides,
   };
@@ -57,6 +58,36 @@ test("transcription failures use the safe failure transition and keep audio unto
   assert.deepEqual(calls, ["claim", "transcribe", "fail"]);
   assert.deepEqual(events, ["transcription_attempt_finished"]);
   assert.doesNotMatch(JSON.stringify(events), /private provider response/);
+});
+
+test("graceful shutdown releases a transcription without consuming a retry", async () => {
+  const controller = new AbortController();
+  const { value, calls } = dependencies({
+    async transcribe(_job, signal) {
+      calls.push("transcribe");
+      controller.abort();
+      return new Promise<string>((_resolve, reject) => {
+        const abort = () => reject(new Error("aborted"));
+        if (signal.aborted) abort();
+        else signal.addEventListener("abort", abort, { once: true });
+      });
+    },
+  });
+  const events: string[] = [];
+  value.log = (event) => events.push(event);
+
+  await processNextTranscriptionJob(value, { signal: controller.signal, heartbeatIntervalMs: 0 });
+  assert.deepEqual(calls, ["claim", "transcribe", "release"]);
+  assert.deepEqual(events, ["transcription_shutdown_released"]);
+});
+
+test("an already requested shutdown does not claim a transcription job", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const { value, calls } = dependencies();
+
+  assert.equal(await processNextTranscriptionJob(value, { signal: controller.signal }), false);
+  assert.deepEqual(calls, []);
 });
 
 test("stale worker output is discarded when its lease has been replaced", async () => {
@@ -96,6 +127,7 @@ test("summary worker stores a draft under its lease and does not log private dat
       return { summary: "Draf privat", decisions: [], action_items: [] };
     },
     async completeJob(_claimed, notes) { calls.push(`complete:${JSON.stringify(notes)}`); return true; },
+    async releaseJob() { calls.push("release"); return true; },
     async failJob() { calls.push("fail"); return "retry"; },
     log(event) { events.push(event); },
   };
@@ -123,6 +155,7 @@ test("summary worker aborts generation and marks the attempt stale after losing 
       });
     },
     async completeJob() { calls.push("complete"); return true; },
+    async releaseJob() { calls.push("release"); return true; },
     async failJob() { calls.push("fail"); return "stale"; },
     log(event, _jobId, result) { events.push(`${event}:${result ?? ""}`); },
   };
@@ -130,6 +163,33 @@ test("summary worker aborts generation and marks the attempt stale after losing 
   await processNextSummaryJob(dependencies, { heartbeatIntervalMs: 5 });
   assert.deepEqual(calls, ["claim", "summarize", "renew", "fail"]);
   assert.deepEqual(events, ["summary_attempt_finished:stale"]);
+});
+
+test("graceful shutdown releases a summary without consuming a retry", async () => {
+  const controller = new AbortController();
+  const calls: string[] = [];
+  const events: string[] = [];
+  const dependencies: SummaryWorkerDependencies = {
+    async claimJob() { calls.push("claim"); return summaryJob; },
+    async renewLease() { calls.push("renew"); return true; },
+    async summarize(_claimed, signal) {
+      calls.push("summarize");
+      controller.abort();
+      return new Promise((_resolve, reject) => {
+        const abort = () => reject(new Error("aborted"));
+        if (signal.aborted) abort();
+        else signal.addEventListener("abort", abort, { once: true });
+      });
+    },
+    async completeJob() { calls.push("complete"); return true; },
+    async releaseJob() { calls.push("release"); return true; },
+    async failJob() { calls.push("fail"); return "retry"; },
+    log(event) { events.push(event); },
+  };
+
+  await processNextSummaryJob(dependencies, { signal: controller.signal, heartbeatIntervalMs: 0 });
+  assert.deepEqual(calls, ["claim", "summarize", "release"]);
+  assert.deepEqual(events, ["summary_shutdown_released"]);
 });
 
 test("summary worker discards a draft when its lease was replaced before commit", async () => {
@@ -140,6 +200,7 @@ test("summary worker discards a draft when its lease was replaced before commit"
     async renewLease() { return true; },
     async summarize() { calls.push("summarize"); return { summary: "draf" }; },
     async completeJob() { calls.push("complete"); return false; },
+    async releaseJob() { calls.push("release"); return true; },
     async failJob() { calls.push("fail"); return "retry"; },
     log(event) { events.push(event); },
   };
@@ -157,6 +218,7 @@ test("summary failure marks a safe retry state without altering the transcript",
     async renewLease() { return true; },
     async summarize() { calls.push("summarize"); throw new Error("private provider response"); },
     async completeJob() { calls.push("complete"); return true; },
+    async releaseJob() { calls.push("release"); return true; },
     async failJob(claimed) { calls.push(`fail:${claimed.transcript}`); return "failed"; },
     log(event, _jobId, result) { events.push(`${event}:${result ?? ""}`); },
   };
