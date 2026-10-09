@@ -121,7 +121,12 @@ create policy "Owners can enqueue jobs for their meetings"
     )
   );
 
-grant select, insert, update, delete on public.meetings to authenticated;
+revoke all on public.meetings from public, anon, authenticated;
+revoke all on public.jobs from public, anon, authenticated;
+
+grant select, delete on public.meetings to authenticated;
+grant insert (owner_id, title, meeting_date) on public.meetings to authenticated;
+grant update (title, meeting_date) on public.meetings to authenticated;
 grant select, insert on public.jobs to authenticated;
 grant all on public.meetings, public.jobs to service_role;
 

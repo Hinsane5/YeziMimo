@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createMeeting } from "@/app/meetings/actions";
 import { requireVerifiedUser } from "@/lib/auth";
 import { getMeetingStatusLabel } from "@/lib/meetings/validation";
+import { listMeetingsForOwner } from "@/lib/meetings/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -28,11 +29,7 @@ export default async function MeetingsPage({ searchParams }: MeetingsPageProps) 
 
   try {
     const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase
-      .from("meetings")
-      .select("id, title, meeting_date, status, created_at")
-      .eq("owner_id", user.id)
-      .order("created_at", { ascending: false });
+    const { data, error } = await listMeetingsForOwner(supabase, user.id);
 
     if (error) {
       loadFailed = true;

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { DeleteMeetingForm } from "@/app/meetings/DeleteMeetingForm";
 import { requireVerifiedUser } from "@/lib/auth";
 import { getMeetingStatusLabel, isMeetingId } from "@/lib/meetings/validation";
+import { getMeetingForOwner } from "@/lib/meetings/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -39,12 +40,7 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
 
   try {
     const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase
-      .from("meetings")
-      .select("id, title, meeting_date, status, audio_path, audio_mime, audio_size, raw_transcript, edited_transcript, notes_json, error_code, created_at")
-      .eq("id", meetingId)
-      .eq("owner_id", user.id)
-      .maybeSingle();
+    const { data, error } = await getMeetingForOwner(supabase, meetingId, user.id);
 
     if (error) {
       loadFailed = true;

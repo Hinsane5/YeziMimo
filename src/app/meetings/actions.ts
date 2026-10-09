@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireVerifiedUser } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isMeetingId, validateCreateMeetingInput } from "@/lib/meetings/validation";
+import { createMeetingForOwner, deleteMeetingForOwner } from "@/lib/meetings/queries";
 
 function readTextField(formData: FormData, name: string) {
   const value = formData.get(name);
@@ -25,15 +26,12 @@ export async function createMeeting(formData: FormData) {
 
   try {
     const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase
-      .from("meetings")
-      .insert({
-        owner_id: user.id,
-        title: input.value.title,
-        meeting_date: input.value.meetingDate,
-      })
-      .select("id")
-      .single();
+    const { data, error } = await createMeetingForOwner(
+      supabase,
+      user.id,
+      input.value.title,
+      input.value.meetingDate,
+    );
 
     if (!error && data) {
       meetingId = data.id;
@@ -61,13 +59,7 @@ export async function deleteMeeting(formData: FormData) {
 
   try {
     const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase
-      .from("meetings")
-      .delete()
-      .eq("id", meetingId)
-      .eq("owner_id", user.id)
-      .select("id")
-      .maybeSingle();
+    const { data, error } = await deleteMeetingForOwner(supabase, meetingId, user.id);
 
     deleted = !error && Boolean(data);
   } catch {

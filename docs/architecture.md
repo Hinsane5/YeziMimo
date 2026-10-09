@@ -49,7 +49,7 @@ sequenceDiagram
 
 | Komponen | Pilihan | Alasan |
 | --- | --- | --- |
-| UI dan API | Next.js App Router + TypeScript | Satu codebase untuk halaman, API, dan validasi tipe. Route Handlers menangani aksi server. |
+| UI dan API | Next.js App Router + TypeScript | Satu codebase untuk halaman, aksi formulir di Server Actions, endpoint HTTP di Route Handlers bila diperlukan, dan validasi tipe. |
 | Tampilan | Tailwind CSS | UI responsif dengan setup sederhana. |
 | Perekaman | `getUserMedia()` + `MediaRecorder` | API browser untuk mikrofon; perlu izin dan HTTPS/localhost. |
 | Akun/data/file | Supabase Auth + PostgreSQL + private Storage | Satu layanan untuk akun, data, dan audio; RLS membatasi akses per pemilik. |
@@ -66,7 +66,7 @@ Model transkripsi atau teks dapat diganti lewat konfigurasi server tanpa menguba
 | `meetings` | `id`, `owner_id`, `title`, `meeting_date`, `status`, `audio_path`, `audio_mime`, `audio_size`, `raw_transcript`, `edited_transcript`, `notes_json`, `error_code`, `created_at`, `updated_at` | Status: `queued`, `transcribing`, `summarizing`, `ready`, `failed`; pemilik hanya mengakses barisnya. Audio dibatasi 25 MB. |
 | `jobs` | `id`, `meeting_id`, `kind`, `status`, `attempts`, `lease_until`, `last_error`, `created_at`, `updated_at` | Jenis awal: `transcribe`, `summarize`; status: `queued`, `processing`, `completed`, `failed`. Satu job aktif per jenis pekerjaan dan rapat. |
 
-Migrasi awal ada di `supabase/migrations/20261009000000_meetings_and_jobs.sql`. Migrasi mengaktifkan RLS untuk kedua tabel dan membuat bucket private `meeting-audio` (maksimum 25 MB). Jalur object adalah `{owner_id}/{meeting_id}/{filename}`. Policy Storage mensyaratkan segmen pertama sama dengan pengguna terautentikasi dan rapat di segmen kedua dimiliki pengguna itu. Pengguna dapat membaca job milik sendiri dan membuat job antrean hanya untuk rapatnya yang sudah memiliki audio/transkrip; worker menggunakan service role untuk mengubah status job. Penghapusan rapat menghapus baris job melalui foreign key; penghapusan object audio ditambahkan pada B0.8.
+Migrasi awal ada di `supabase/migrations/20261009000000_meetings_and_jobs.sql`. Migrasi mengaktifkan RLS untuk kedua tabel dan membuat bucket private `meeting-audio` (maksimum 25 MB). Jalur object adalah `{owner_id}/{meeting_id}/{filename}`. Policy Storage mensyaratkan segmen pertama sama dengan pengguna terautentikasi dan rapat di segmen kedua dimiliki pengguna itu. Pemilik dapat membuat rapat dengan `owner_id`, judul, dan tanggal; kolom judul/tanggal dapat diubah oleh pemilik. Kolom status, audio, transkrip, notulen, dan error tidak dapat ditulis langsung oleh pengguna. Pengguna dapat membaca job milik sendiri dan membuat job antrean hanya untuk rapatnya yang sudah memiliki audio/transkrip; worker menggunakan service role untuk mengubah status job. Penghapusan rapat menghapus baris job melalui foreign key; penghapusan object audio ditambahkan pada B0.8.
 
 `notes_json` berisi `summary`, `decisions[]`, dan `action_items[]`. Setiap keputusan/tugas memuat `evidence_text`; tugas juga memuat `owner` dan `due_date` yang boleh kosong. Skema lengkap ditetapkan saat B0.6. Simpan `raw_transcript` tanpa perubahan, dan gunakan `edited_transcript` untuk revisi pengguna. Perubahan transkrip menandai draf notulen sebagai perlu dibuat ulang.
 
@@ -74,7 +74,7 @@ Migrasi awal ada di `supabase/migrations/20261009000000_meetings_and_jobs.sql`. 
 
 - Client memakai Supabase publishable key dan sesi pengguna. Service role key serta OpenAI API key hanya ada di server/worker.
 - Tabel dan bucket memakai Row Level Security; jalur file mengikuti `owner_id/meeting_id/...` dan bucket tidak publik.
-- Route Handler memeriksa sesi dan kepemilikan sebelum membuat job, memberi akses file, atau menghapus rapat.
+- Server Actions memeriksa sesi terverifikasi dan kepemilikan sebelum mengubah data rapat. RLS menjadi batas otorisasi akhir; Route Handlers memeriksa sesi dan kepemilikan bila endpoint HTTP ditambahkan.
 - Worker memakai kredensial server untuk membaca file dan memperbarui job. Log berisi ID/status, bukan audio, transkrip, atau kunci.
 - Hapus rapat membersihkan file Storage, jobs, dan hasil. UI mengingatkan pengguna agar memiliki persetujuan peserta sebelum merekam.
 

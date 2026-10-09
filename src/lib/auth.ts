@@ -7,6 +7,30 @@ export type VerifiedUser = {
   email: string | null;
 };
 
+type ClaimsGetter = () => Promise<{
+  data: { claims?: object | null } | null;
+  error: unknown | null;
+}>;
+
+export async function resolveVerifiedUser(getClaims: ClaimsGetter): Promise<VerifiedUser | null> {
+  try {
+    const { data, error } = await getClaims();
+    const claims = data?.claims as Record<string, unknown> | null | undefined;
+    const userId = claims?.sub;
+
+    if (error || typeof userId !== "string" || userId.length === 0) {
+      return null;
+    }
+
+    return {
+      id: userId,
+      email: typeof claims?.email === "string" ? claims.email : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function getVerifiedUser(): Promise<VerifiedUser | null> {
   const configuration = getRuntimeConfiguration();
 
@@ -16,18 +40,7 @@ export async function getVerifiedUser(): Promise<VerifiedUser | null> {
 
   try {
     const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase.auth.getClaims();
-    const claims = data?.claims;
-    const userId = claims?.sub;
-
-    if (error || !claims || typeof userId !== "string" || userId.length === 0) {
-      return null;
-    }
-
-    return {
-      id: userId,
-      email: typeof claims.email === "string" ? claims.email : null,
-    };
+    return resolveVerifiedUser(() => supabase.auth.getClaims());
   } catch {
     return null;
   }
