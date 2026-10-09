@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Upload } from "tus-js-client";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { AudioUploadRequestError, getAudioUploadFailureMessage } from "@/lib/audio/user-messages";
 import { createResumableUploadFingerprint } from "@/lib/audio/upload-fingerprint";
 import {
   formatAudioDuration,
@@ -50,7 +51,7 @@ export function AudioCapturePanel({ meetingId }: { meetingId: string }) {
     const response = await fetch(`/api/meetings/${meetingId}/audio/complete`, { method: "POST" });
     const result = await response.json().catch(() => ({})) as { error?: string; status?: string };
     if (!response.ok) {
-      const error = new Error(result.error ?? "Audio belum dapat disimpan ke rapat.") as Error & { status?: number };
+      const error = new AudioUploadRequestError(result.error ?? "Audio belum dapat disimpan ke rapat.") as AudioUploadRequestError & { status?: number };
       error.status = response.status;
       throw error;
     }
@@ -289,7 +290,7 @@ export function AudioCapturePanel({ meetingId }: { meetingId: string }) {
         body: JSON.stringify({ name: selectedFile.name, type: selectedFile.type, size: selectedFile.size }),
       });
       const ticketBody = await ticketResponse.json().catch(() => ({})) as UploadTicket & { error?: string };
-      if (!ticketResponse.ok) throw new Error(ticketBody.error ?? "Unggahan belum dapat dimulai.");
+      if (!ticketResponse.ok) throw new AudioUploadRequestError(ticketBody.error ?? "Unggahan belum dapat dimulai.");
       const ticket = ticketBody;
 
       if (selectedFile.size > RESUMABLE_UPLOAD_THRESHOLD) {
@@ -326,7 +327,7 @@ export function AudioCapturePanel({ meetingId }: { meetingId: string }) {
         setNeedsFinalize(true);
         setNoticeMessage("Audio sudah diunggah. Selesaikan penyimpanan agar pemrosesan dapat dimulai.");
       }
-      setErrorMessage(error instanceof Error ? error.message : "Unggahan terputus. Periksa jaringan lalu coba lagi.");
+      setErrorMessage(getAudioUploadFailureMessage(error));
     } finally {
       setIsUploading(false);
     }
@@ -433,7 +434,7 @@ export function AudioCapturePanel({ meetingId }: { meetingId: string }) {
           setErrorMessage(null);
           void finalizeUploadedAudio().catch((error: unknown) => {
             setNeedsFinalize(true);
-            setErrorMessage(error instanceof Error ? error.message : "Audio belum dapat diselesaikan.");
+            setErrorMessage(getAudioUploadFailureMessage(error));
           }).finally(() => setIsUploading(false));
         }}>
           Selesaikan unggahan audio

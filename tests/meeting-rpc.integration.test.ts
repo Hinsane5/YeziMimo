@@ -15,6 +15,7 @@ const migrationFiles = [
   "20261009150000_release_jobs_on_worker_shutdown.sql",
   "20261009160000_restrict_client_job_enqueue.sql",
   "20261009170000_meeting_edits_and_export.sql",
+  "20261009180000_retry_transcription.sql",
 ];
 
 const bootstrapSql = `
@@ -131,6 +132,15 @@ test("PostgreSQL job RPCs enforce idempotency, exclusive claims, leases, retries
     }
     assert.equal(await query(`select status || ':' || error_code from public.meetings where id = '${retryMeetingId}'`), "failed:transcription_failed");
     assert.equal(await query(`select attempts from public.jobs where meeting_id = '${retryMeetingId}' and kind = 'transcribe'`), "3");
+
+    const retryTranscriptionAsOtherOwner = await query(`select pg_catalog.set_config('request.jwt.claim.sub', '${otherOwnerId}', false); select public.retry_meeting_transcription('${retryMeetingId}')`);
+    assert.equal(retryTranscriptionAsOtherOwner.split("\n").at(-1), "f");
+    const retryTranscriptionAsOwner = await query(`select pg_catalog.set_config('request.jwt.claim.sub', '${ownerId}', false); select public.retry_meeting_transcription('${retryMeetingId}')`);
+    assert.equal(retryTranscriptionAsOwner.split("\n").at(-1), "t");
+    assert.equal(await query(`select public.retry_meeting_transcription('${retryMeetingId}')`), "t", "repeated retry requests must reuse the active job");
+    assert.equal(await query(`select status || ':' || attempts from public.jobs where meeting_id = '${retryMeetingId}' and kind = 'transcribe'`), "queued:0");
+    assert.equal(await query(`select count(*) from public.jobs where meeting_id = '${retryMeetingId}' and kind = 'transcribe' and status in ('queued', 'processing')`), "1");
+    assert.equal(await query("select has_function_privilege('anon', 'public.retry_meeting_transcription(uuid)', 'EXECUTE')"), "f");
 
     const [summaryJobId, summaryToken] = (await query(claimSql("claim_summarization_job"))).split(":");
     assert.ok(summaryJobId && summaryToken);

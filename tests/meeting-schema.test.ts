@@ -9,6 +9,7 @@ const meetingNotesMigration = readFileSync("supabase/migrations/20261009140000_s
 const shutdownReleaseMigration = readFileSync("supabase/migrations/20261009150000_release_jobs_on_worker_shutdown.sql", "utf8");
 const jobEnqueueRestrictionMigration = readFileSync("supabase/migrations/20261009160000_restrict_client_job_enqueue.sql", "utf8");
 const meetingEditsMigration = readFileSync("supabase/migrations/20261009170000_meeting_edits_and_export.sql", "utf8");
+const retryTranscriptionMigration = readFileSync("supabase/migrations/20261009180000_retry_transcription.sql", "utf8");
 
 function getPolicySql(name: string) {
   const start = migration.indexOf(`create policy "${name}"`);
@@ -140,4 +141,15 @@ test("meeting edit RPC checks ownership and tracks stale drafts without rewritin
   assert.doesNotMatch(meetingEditsMigration, /set raw_transcript\s*=/i);
   assert.match(meetingEditsMigration, /revoke all on function public\.save_meeting_edits[\s\S]*from public, anon/i);
   assert.match(meetingEditsMigration, /grant execute on function public\.save_meeting_edits[\s\S]*to authenticated/i);
+});
+
+test("transcription retry RPC is owner scoped, resets one failed job, and reuses active retries", () => {
+  assert.match(retryTranscriptionMigration, /create or replace function public\.retry_meeting_transcription\(p_meeting_id uuid\)/i);
+  assert.match(retryTranscriptionMigration, /security definer[\s\S]*set search_path = ''/i);
+  assert.match(retryTranscriptionMigration, /m\.owner_id = \(select auth\.uid\(\)\)[\s\S]*for update/i);
+  assert.match(retryTranscriptionMigration, /v_error_code is distinct from 'transcription_failed'[\s\S]*v_audio_path is null/i);
+  assert.match(retryTranscriptionMigration, /j\.status in \('queued', 'processing'\)[\s\S]*return true/i);
+  assert.match(retryTranscriptionMigration, /set status = 'queued', attempts = 0[\s\S]*lease_token = null/i);
+  assert.match(retryTranscriptionMigration, /revoke all on function public\.retry_meeting_transcription[\s\S]*from public, anon/i);
+  assert.match(retryTranscriptionMigration, /grant execute on function public\.retry_meeting_transcription[\s\S]*to authenticated/i);
 });

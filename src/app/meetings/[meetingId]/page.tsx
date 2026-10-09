@@ -4,7 +4,7 @@ import { DeleteMeetingForm } from "@/app/meetings/DeleteMeetingForm";
 import { AudioCapturePanel } from "@/app/meetings/AudioCapturePanel";
 import { MeetingNotesEditor } from "@/app/meetings/MeetingNotesEditor";
 import { TranscriptEditor } from "@/app/meetings/TranscriptEditor";
-import { retryMeetingSummary } from "@/app/meetings/actions";
+import { retryMeetingSummary, retryMeetingTranscription } from "@/app/meetings/actions";
 import { requireVerifiedUser } from "@/lib/auth";
 import { getMeetingStatusLabel, getMeetingStatusMessage, isMeetingId } from "@/lib/meetings/validation";
 import { isMeetingNotesDraft } from "@/lib/meetings/notes";
@@ -63,6 +63,7 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
 
   const deleteError = query.error === "delete";
   const retrySummaryError = query.error === "retry-summary";
+  const retryTranscriptionError = query.error === "retry-transcription";
 
   return (
     <section className="private-content" aria-labelledby="meeting-detail-title">
@@ -90,6 +91,7 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
 
           {deleteError ? <p className="error-message" role="alert">Rapat belum terhapus. Muat ulang halaman dan coba lagi.</p> : null}
           {retrySummaryError ? <p className="error-message" role="alert">Draf belum dapat dimasukkan kembali ke antrean. Muat ulang halaman dan coba lagi.</p> : null}
+          {retryTranscriptionError ? <p className="error-message" role="alert">Transkripsi belum dapat dimasukkan kembali ke antrean. Muat ulang halaman dan coba lagi.</p> : null}
 
           <div className="meeting-detail-grid">
             <section className="detail-card" aria-labelledby="audio-title">
@@ -113,7 +115,17 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
                   rawTranscript={meeting.raw_transcript}
                   editedTranscript={meeting.edited_transcript}
                 />
-              ) : <p>Transkrip akan muncul setelah audio diproses.</p>}
+              ) : (
+                <>
+                  <p>{meeting.error_code === "transcription_failed" ? "Transkripsi belum berhasil. Audio tetap tersimpan dan dapat dicoba lagi." : "Transkrip akan muncul setelah audio diproses."}</p>
+                  {meeting.error_code === "transcription_failed" ? (
+                    <form action={retryMeetingTranscription}>
+                      <input type="hidden" name="meetingId" value={meeting.id} />
+                      <button className="quiet-button summary-retry-button" type="submit">Coba transkripsi lagi</button>
+                    </form>
+                  ) : null}
+                </>
+              )}
             </section>
             <section className="detail-card detail-card-wide" aria-labelledby="notes-title">
               <p className="eyebrow"><span className="eyebrow-line" /> NOTULEN</p>
@@ -148,7 +160,7 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
           </div>
 
           <div className="meeting-detail-footer">
-            <p>Penghapusan menghapus data rapat dan job terkait. Pembersihan file audio otomatis akan dilengkapi pada tahap berikutnya.</p>
+            <p>Penghapusan membersihkan file audio privat, rapat, dan job terkait. Jika terjadi gangguan, rapat tetap tersedia agar penghapusan dapat dicoba kembali.</p>
             <DeleteMeetingForm meetingId={meeting.id} />
           </div>
         </>

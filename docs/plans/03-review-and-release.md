@@ -19,10 +19,10 @@ Jalankan setelah plan `02-audio-and-ai.md` selesai dan tergabung. Plan ini menye
 
 ### Task 2: B0.8 — Retry dan penghapusan lengkap
 
-- [ ] Buat aksi coba lagi untuk job gagal dengan pemeriksaan sesi/kepemilikan dan pencegahan job ganda.
-- [ ] Tampilkan pesan yang dapat dipahami untuk format salah, mikrofon ditolak, jaringan putus, dan provider gagal.
-- [ ] Hapus rapat, jobs, hasil, dan audio private secara tuntas; tangani kegagalan parsial agar bisa dipulihkan.
-- [ ] Pastikan API tidak membocorkan detail internal atau rahasia melalui pesan kesalahan.
+- [x] Buat aksi coba lagi untuk job gagal dengan pemeriksaan sesi/kepemilikan dan pencegahan job ganda.
+- [x] Tampilkan pesan yang dapat dipahami untuk format salah, mikrofon ditolak, jaringan putus, dan provider gagal.
+- [x] Hapus rapat, jobs, hasil, dan audio private secara tuntas; tangani kegagalan parsial agar bisa dipulihkan.
+- [x] Pastikan API tidak membocorkan detail internal atau rahasia melalui pesan kesalahan.
 
 ### Task 3: Dokumentasi operasional
 

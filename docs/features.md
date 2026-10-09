@@ -12,7 +12,7 @@ Dokumen ini menjelaskan perilaku MVP. ID F mengacu ke [PRD](prd.md); ID B mengac
 
 - Pengguna membuat rapat dengan judul wajib dan tanggal rapat.
 - Detail rapat menampilkan audio, status, transkrip, dan notulen jika tersedia.
-- Menghapus rapat menghapus baris rapat dan hasil pemrosesan terkait. Object audio Storage belum dibersihkan pada MVP saat ini; pembersihan dijadwalkan pada B0.8. Tampilkan konfirmasi sebelum menghapus.
+- Menghapus rapat membersihkan object audio privat terlebih dahulu, lalu menghapus baris rapat dan jobs/hasil terkait melalui cascade. Jika salah satu langkah gagal, rapat tetap tersedia agar penghapusan dapat dicoba lagi. Tampilkan konfirmasi sebelum menghapus.
 
 ## F03 — Rekam atau unggah audio
 
@@ -26,7 +26,7 @@ Dokumen ini menjelaskan perilaku MVP. ID F mengacu ke [PRD](prd.md); ID B mengac
 
 - Status yang terlihat: menunggu, transkripsi, pembuatan notulen, siap, gagal.
 - Halaman dapat dimuat ulang tanpa kehilangan status.
-- Kegagalan menampilkan alasan singkat yang aman dan tombol coba lagi; percobaan ulang tidak membuat rapat ganda.
+- Kegagalan menampilkan alasan singkat yang aman dan tombol coba lagi untuk transkripsi atau draf; retry transkripsi mengantrekan ulang job yang sama, bukan membuat rapat atau job aktif ganda.
 
 ## F05 — Transkrip
 
@@ -51,7 +51,7 @@ Dokumen ini menjelaskan perilaku MVP. ID F mengacu ke [PRD](prd.md); ID B mengac
 ## F08 — Penanganan masalah
 
 - Tolak format/ukuran yang salah sebelum dan sesudah unggah.
-- Tangani mikrofon ditolak, jaringan terputus, provider gagal, dan audio tanpa percakapan yang dapat dikenali.
+- Tangani mikrofon ditolak, jaringan terputus, provider gagal, dan audio tanpa percakapan yang dapat dikenali dengan pesan yang dapat dipahami.
 - Kegagalan transkripsi atau ringkasan tidak membocorkan kunci API atau rincian internal.
 
 ## Setelah MVP

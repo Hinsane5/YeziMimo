@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { requireVerifiedUser } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isMeetingId, validateCreateMeetingInput } from "@/lib/meetings/validation";
-import { createMeetingForOwner, deleteMeetingForOwner } from "@/lib/meetings/queries";
+import { createMeetingForOwner, deleteMeetingForOwner, getMeetingForOwner } from "@/lib/meetings/queries";
+import { deleteMeetingCompletely } from "@/lib/meetings/deletion";
 import { parseEditableMeetingNotes, validateEditedTranscript } from "@/lib/meetings/editing";
 import type { MeetingEditActionState } from "@/lib/meetings/action-state";
 
@@ -58,18 +59,33 @@ export async function deleteMeeting(formData: FormData) {
     redirect("/meetings?error=not-found");
   }
 
-  let deleted = false;
+  let deletionResult: "deleted" | "failed" = "failed";
 
   try {
     const supabase = await createSupabaseServerClient();
-    const { data, error } = await deleteMeetingForOwner(supabase, meetingId, user.id);
-
-    deleted = !error && Boolean(data);
+    deletionResult = await deleteMeetingCompletely({
+      async getMeeting(ownerId, id) {
+        const { data, error } = await getMeetingForOwner(supabase, id, ownerId);
+        return { audioPath: data?.audio_path ?? null, error: Boolean(error), found: Boolean(data) };
+      },
+      async removeAudio(path) {
+        const { error } = await supabase.storage.from("meeting-audio").remove([path]);
+        if (!error) return { error: false };
+        const storageError = error as typeof error & { code?: string; status?: number; statusCode?: string };
+        const isMissing = storageError.status === 404 || storageError.statusCode === "404" ||
+          storageError.code === "NoSuchKey" || storageError.code === "not_found";
+        return { error: !isMissing };
+      },
+      async deleteMeeting(ownerId, id) {
+        const { error } = await deleteMeetingForOwner(supabase, id, ownerId);
+        return { error: Boolean(error) };
+      },
+    }, user.id, meetingId);
   } catch {
     redirect(`/meetings/${meetingId}?error=delete`);
   }
 
-  if (!deleted) {
+  if (deletionResult !== "deleted") {
     redirect(`/meetings/${meetingId}?error=delete`);
   }
 
@@ -97,6 +113,32 @@ export async function retryMeetingSummary(formData: FormData) {
 
   if (!retried) {
     redirect(`/meetings/${meetingId}?error=retry-summary`);
+  }
+
+  redirect(`/meetings/${meetingId}`);
+}
+
+export async function retryMeetingTranscription(formData: FormData) {
+  await requireVerifiedUser();
+  const meetingId = readTextField(formData, "meetingId");
+
+  if (!isMeetingId(meetingId)) {
+    redirect("/meetings?error=not-found");
+  }
+
+  let retried = false;
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("retry_meeting_transcription", {
+      p_meeting_id: meetingId,
+    });
+    retried = !error && data === true;
+  } catch {
+    redirect(`/meetings/${meetingId}?error=retry-transcription`);
+  }
+
+  if (!retried) {
+    redirect(`/meetings/${meetingId}?error=retry-transcription`);
   }
 
   redirect(`/meetings/${meetingId}`);
