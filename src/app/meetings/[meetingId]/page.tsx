@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { DeleteMeetingForm } from "@/app/meetings/DeleteMeetingForm";
 import { AudioCapturePanel } from "@/app/meetings/AudioCapturePanel";
 import { requireVerifiedUser } from "@/lib/auth";
-import { getMeetingStatusLabel, isMeetingId } from "@/lib/meetings/validation";
+import { getMeetingStatusLabel, getMeetingStatusMessage, isMeetingId } from "@/lib/meetings/validation";
 import { getMeetingForOwner } from "@/lib/meetings/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -78,6 +78,9 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
               <span className="status-pill-dot" aria-hidden="true" />{getMeetingStatusLabel(meeting.status)}
             </span>
           </div>
+          <p className={`meeting-processing-status${meeting.status === "failed" ? " meeting-processing-status-failed" : ""}`} role="status">
+            {getMeetingStatusMessage(meeting.status, meeting.error_code)}
+          </p>
 
           {deleteError ? <p className="error-message" role="alert">Rapat belum terhapus. Muat ulang halaman dan coba lagi.</p> : null}
 
@@ -86,7 +89,7 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
               <p className="eyebrow"><span className="eyebrow-line" /> REKAMAN</p>
               <h2 id="audio-title">Audio rapat</h2>
               {meeting.audio_path ? (
-                <p>File audio tersimpan secara privat dan menunggu pemrosesan{meeting.audio_size ? ` · ${(meeting.audio_size / (1024 * 1024)).toFixed(1)} MB` : ""}.</p>
+                <p>File audio tersimpan secara privat{meeting.audio_size ? ` · ${(meeting.audio_size / (1024 * 1024)).toFixed(1)} MB` : ""}.</p>
               ) : (
                 <>
                   <p className="audio-card-intro">Rekam percakapan melalui mikrofon atau pilih file untuk ditinjau sebelum diunggah.</p>

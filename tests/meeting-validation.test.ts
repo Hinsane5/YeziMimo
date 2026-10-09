@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   getMeetingStatusLabel,
+  getMeetingStatusMessage,
   isMeetingId,
   MAX_MEETING_TITLE_LENGTH,
   validateCreateMeetingInput,
@@ -33,4 +34,13 @@ test("meeting identifiers and statuses have safe display fallbacks", () => {
   assert.equal(isMeetingId("not-a-uuid"), false);
   assert.equal(getMeetingStatusLabel("ready"), "Siap ditinjau");
   assert.equal(getMeetingStatusLabel("unexpected"), "Status tidak dikenal");
+});
+
+test("meeting status messages explain durable processing and safe failure states", () => {
+  assert.match(getMeetingStatusMessage("queued"), /menunggu worker/);
+  assert.match(getMeetingStatusMessage("transcribing"), /dimuat ulang/);
+  assert.match(getMeetingStatusMessage("summarizing"), /Transkrip selesai/);
+  assert.match(getMeetingStatusMessage("ready"), /siap ditinjau/);
+  assert.match(getMeetingStatusMessage("failed", "transcription_failed"), /Audio tetap tersimpan/);
+  assert.doesNotMatch(getMeetingStatusMessage("failed", "provider_token_xyz"), /provider_token_xyz/);
 });

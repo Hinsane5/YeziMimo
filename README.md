@@ -2,7 +2,7 @@
 
 YeziMimo adalah aplikasi web untuk mengubah rekaman rapat menjadi transkrip dan draf notulen berbahasa Indonesia. Rapat berlangsung di luar aplikasi, baik tatap muka maupun melalui layanan lain. Pengguna merekam dengan mikrofon browser atau mengunggah hasil rekaman, lalu memeriksa dan mengedit hasilnya.
 
-**Status:** fondasi aplikasi B0.0, autentikasi B0.1, skema dan pengelolaan rapat B0.2, rekam/pilih audio B0.3, dan unggah privat B0.4 tersedia. Worker dan pemrosesan AI menyusul pada B0.5–B0.6.
+**Status:** fondasi aplikasi B0.0, autentikasi B0.1, skema dan pengelolaan rapat B0.2, rekam/pilih audio B0.3, unggah privat B0.4, dan worker transkripsi B0.5 tersedia. Draf notulen terstruktur menyusul pada B0.6.
 
 ## Dokumen proyek
 
@@ -46,17 +46,25 @@ SUPABASE_SERVICE_ROLE_KEY=
 
 Ambil URL dan publishable key dari halaman API proyek Supabase. Ganti contoh di atas dengan nilai proyekmu. Jangan bagikan `SUPABASE_SERVICE_ROLE_KEY` atau `OPENAI_API_KEY`.
 
-`SUPABASE_SERVICE_ROLE_KEY` diperlukan server untuk menautkan unggahan terverifikasi ke rapat secara atomik di B0.4. `OPENAI_API_KEY` diperlukan saat worker dibuat di B0.5. Simpan keduanya hanya di `.env.local` untuk penggunaan server/worker; jangan beri awalan `NEXT_PUBLIC_`. Nama model sudah memiliki nilai bawaan di `.env.example`, jadi tidak perlu diubah.
+`SUPABASE_SERVICE_ROLE_KEY` diperlukan server untuk menautkan unggahan terverifikasi ke rapat secara atomik di B0.4 dan worker untuk membaca Storage privat serta memproses job. `OPENAI_API_KEY` diperlukan worker untuk transkripsi B0.5. Simpan keduanya hanya di `.env.local`; jangan beri awalan `NEXT_PUBLIC_`. Nama model sudah memiliki nilai bawaan di `.env.example`, jadi tidak perlu diubah.
 
 Sesi Auth disimpan dalam cookie melalui `@supabase/ssr`. Proxy Next.js menyegarkan sesi, sedangkan layout halaman rapat memverifikasi klaim pengguna di server sebelum menampilkan konten privat. Koneksi Supabase sungguhan memerlukan proyek dan kredensial pengembang.
 
 ### Menyiapkan skema Supabase
 
-Terapkan kedua migrasi berurutan melalui SQL Editor Supabase: `supabase/migrations/20261009000000_meetings_and_jobs.sql`, lalu `supabase/migrations/20261009120000_finalize_audio_upload.sql`. Migrasi pertama membuat tabel `meetings` dan `jobs`, constraint, RLS, dan bucket Storage `meeting-audio` yang private dengan batas 25 MB. Migrasi kedua menambahkan RPC untuk mengaitkan audio terverifikasi dan job transkripsi secara atomik. Object audio memakai jalur `{user_id}/{meeting_id}/audio`; Storage policy memeriksa kepemilikan rapat.
+Terapkan migrasi secara berurutan melalui SQL Editor Supabase: `supabase/migrations/20261009000000_meetings_and_jobs.sql`, `supabase/migrations/20261009120000_finalize_audio_upload.sql`, lalu `supabase/migrations/20261009130000_transcription_worker.sql`. Migrasi pertama membuat tabel `meetings` dan `jobs`, constraint, RLS, dan bucket Storage `meeting-audio` yang private dengan batas 25 MB. Migrasi kedua menambahkan RPC untuk mengaitkan audio terverifikasi dan job transkripsi secara atomik. Migrasi ketiga menambahkan RPC worker untuk klaim ber-lease, percobaan ulang terbatas, dan penyimpanan hasil transkripsi secara atomik. Object audio memakai jalur `{user_id}/{meeting_id}/audio`; Storage policy memeriksa kepemilikan rapat.
 
 Di detail rapat, pilih/rekam dan dengarkan audio sebelum menekan “Unggah audio ke rapat”. File hingga 6 MB memakai signed upload biasa; file yang lebih besar memakai resumable TUS langsung ke Storage. Server memeriksa sesi dan kepemilikan saat menyiapkan unggahan, memeriksa batas ukuran dan format pada metadata serta signature konten setelah object ada, lalu menyimpan metadata dan job dalam satu RPC idempoten. Koneksi Supabase sungguhan dan unggahan belum diverifikasi tanpa kredensial proyek.
 
 Setelah migrasi dan Auth disiapkan, masuk ke `/meetings` untuk membuat rapat, melihat daftar/detail, merekam atau mengunggah audio, maupun menghapus data rapat. Penghapusan saat ini menghapus baris rapat dan job melalui cascade; pembersihan object audio Storage akan ditambahkan pada B0.8. Integrasi database dan Storage sungguhan belum diverifikasi tanpa kredensial proyek.
+
+Jalankan worker di terminal terpisah setelah mengisi `.env.local` (lokal) atau menyediakan variabel lingkungan (deployment), dan menerapkan ketiga migrasi:
+
+```bash
+npm run worker
+```
+
+Worker memuat `.env.local` bila file itu tersedia, memeriksa antrean setiap lima detik, memperbarui lease aktif, lalu mengunduh audio privat dan mengirimkannya ke OpenAI File Transcription API. Jalankan satu atau lebih proses worker berumur panjang pada lingkungan deployment yang memiliki Node.js 20.19+; worker dapat dimulai ulang dan mengambil job antrean atau lease yang sudah kedaluwarsa. Worker mencoba transkripsi maksimal tiga kali sebelum menandai rapat gagal. `npm run worker` memerlukan nilai nyata untuk Supabase URL, service role key, dan OpenAI API key; integrasi tidak diuji tanpa kredensial tersebut.
 
 Perintah proyek:
 
@@ -66,7 +74,7 @@ npm run typecheck
 npm test
 ```
 
-Validasi dapat berjalan tanpa kredensial layanan. `npm run worker` saat ini hanya menampilkan bahwa worker belum tersedia; pemrosesan job akan dibuat pada backlog B0.5.
+Validasi statis dapat berjalan tanpa kredensial layanan. Worker yang benar-benar terhubung ke Supabase dan OpenAI memerlukan kredensial dan migrasi B0.5.
 
 ## Alur pengguna MVP
 

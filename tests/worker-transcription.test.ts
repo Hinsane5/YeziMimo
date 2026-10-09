@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { requestTranscription, TranscriptionProviderError } from "../src/lib/worker/openai-transcription";
+import { processNextTranscriptionJob, type TranscriptionJob, type WorkerDependencies } from "../src/lib/worker/transcription";
+
+const job: TranscriptionJob = {
+  jobId: "job-1",
+  meetingId: "meeting-1",
+  ownerId: "owner-1",
+  audioPath: "owner-1/meeting-1/audio",
+  audioMime: "audio/mpeg",
+  audioSize: 3,
+  attempts: 1,
+  leaseToken: "lease-1",
+};
+
+function dependencies(overrides: Partial<WorkerDependencies> = {}) {
+  const calls: string[] = [];
+  const value: WorkerDependencies = {
+    async claimJob() { calls.push("claim"); return job; },
+    async renewLease() { calls.push("renew"); return true; },
+    async transcribe() { calls.push("transcribe"); return "Kita rapat hari ini."; },
+    async completeJob(_job, transcript) { calls.push(`complete:${transcript}`); return true; },
+    async failJob() { calls.push("fail"); return "retry"; },
+    ...overrides,
+  };
+  return { value, calls };
+}
+
+test("worker commits a transcript once and does not create work when the queue is empty", async () => {
+  const { value, calls } = dependencies();
+  assert.equal(await processNextTranscriptionJob(value, { heartbeatIntervalMs: 0 }), true);
+  assert.deepEqual(calls, ["claim", "transcribe", "complete:Kita rapat hari ini."]);
+
+  const empty = dependencies();
+  empty.value.claimJob = async () => { empty.calls.push("claim"); return null; };
+  assert.equal(await processNextTranscriptionJob(empty.value, { heartbeatIntervalMs: 0 }), false);
+  assert.deepEqual(empty.calls, ["claim"]);
+});
+
+test("transcription failures use the safe failure transition and keep audio untouched", async () => {
+  const { value, calls } = dependencies({
+    async transcribe() { calls.push("transcribe"); throw new Error("private provider response"); },
+  });
+  const events: string[] = [];
+  value.log = (event) => events.push(event);
+
+  assert.equal(await processNextTranscriptionJob(value, { heartbeatIntervalMs: 0 }), true);
+  assert.deepEqual(calls, ["claim", "transcribe", "fail"]);
+  assert.deepEqual(events, ["transcription_attempt_finished"]);
+  assert.doesNotMatch(JSON.stringify(events), /private provider response/);
+});
+
+test("stale worker output is discarded when its lease has been replaced", async () => {
+  const { value, calls } = dependencies({ async completeJob() { calls.push("complete"); return false; } });
+  const events: string[] = [];
+  value.log = (event) => events.push(event);
+
+  await processNextTranscriptionJob(value, { heartbeatIntervalMs: 0 });
+  assert.deepEqual(calls, ["claim", "transcribe", "complete"]);
+  assert.deepEqual(events, ["transcription_result_discarded"]);
+});
+
+test("a lost lease aborts transcription and marks that attempt stale", async () => {
+  const { value, calls } = dependencies({
+    async renewLease() { return false; },
+    async transcribe(_claimedJob, signal) {
+      calls.push("transcribe");
+      return new Promise<string>((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+      });
+    },
+    async failJob() { calls.push("fail"); return "stale"; },
+  });
+
+  await processNextTranscriptionJob(value, { heartbeatIntervalMs: 5 });
+  assert.deepEqual(calls, ["claim", "transcribe", "fail"]);
+});
+
+test("OpenAI request sends audio as multipart and accepts only a transcript string", async () => {
+  let requestUrl = "";
+  let requestInit: RequestInit | undefined;
+  const transcript = await requestTranscription({
+    apiKey: "secret-key",
+    model: "gpt-transcribe",
+    mimeType: "audio/mpeg",
+    audio: new Uint8Array([1, 2, 3]).buffer,
+  }, async (input, init) => {
+    requestUrl = String(input);
+    requestInit = init;
+    return new Response(JSON.stringify({ text: "Transkrip asli" }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  });
+
+  assert.equal(transcript, "Transkrip asli");
+  assert.equal(requestUrl, "https://api.openai.com/v1/audio/transcriptions");
+  assert.equal(requestInit?.method, "POST");
+  assert.deepEqual(requestInit?.headers, { authorization: "Bearer secret-key" });
+  assert.ok(requestInit?.body instanceof FormData);
+  const form = requestInit?.body as FormData;
+  assert.equal(form.get("model"), "gpt-transcribe");
+  assert.equal(form.get("response_format"), "json");
+  const file = form.get("file");
+  assert.ok(file instanceof Blob);
+  assert.equal(file.type, "audio/mpeg");
+  assert.equal(file.size, 3);
+});
+
+test("OpenAI errors do not expose provider response details", async () => {
+  await assert.rejects(
+    requestTranscription({
+      apiKey: "secret-key",
+      model: "gpt-transcribe",
+      mimeType: "audio/mpeg",
+      audio: new ArrayBuffer(3),
+    }, async () => new Response("secret provider diagnostic", { status: 500 })),
+    (error: unknown) => {
+      assert.ok(error instanceof TranscriptionProviderError);
+      assert.doesNotMatch(error.message, /secret provider diagnostic/);
+      return true;
+    },
+  );
+});

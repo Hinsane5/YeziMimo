@@ -67,9 +67,11 @@ Model transkripsi atau teks dapat diganti lewat konfigurasi server tanpa menguba
 | Tabel | Kolom utama | Aturan |
 | --- | --- | --- |
 | `meetings` | `id`, `owner_id`, `title`, `meeting_date`, `status`, `audio_path`, `audio_mime`, `audio_size`, `raw_transcript`, `edited_transcript`, `notes_json`, `error_code`, `created_at`, `updated_at` | Status: `queued`, `transcribing`, `summarizing`, `ready`, `failed`; pemilik hanya mengakses barisnya. Audio dibatasi 25 MB. |
-| `jobs` | `id`, `meeting_id`, `kind`, `status`, `attempts`, `lease_until`, `last_error`, `created_at`, `updated_at` | Jenis awal: `transcribe`, `summarize`; status: `queued`, `processing`, `completed`, `failed`. Satu job aktif per jenis pekerjaan dan rapat. |
+| `jobs` | `id`, `meeting_id`, `kind`, `status`, `attempts`, `lease_until`, `lease_token`, `last_error`, `created_at`, `updated_at` | Jenis: `transcribe`, `summarize`; status: `queued`, `processing`, `completed`, `failed`. Satu job aktif per jenis pekerjaan dan rapat. `lease_token` menolak hasil worker lama setelah job diklaim ulang. |
 
-Migrasi `supabase/migrations/20261009000000_meetings_and_jobs.sql` mengaktifkan RLS untuk tabel dan bucket private `meeting-audio` (maksimum 25 MB). Jalur object audio B0.4 adalah `{owner_id}/{meeting_id}/audio`. Policy Storage mensyaratkan segmen pertama sama dengan pengguna terautentikasi dan rapat pada segmen kedua dimiliki pengguna itu. Pemilik dapat membuat rapat dengan `owner_id`, judul, dan tanggal; kolom judul/tanggal dapat diubah oleh pemilik. Kolom status, audio, transkrip, notulen, dan error tidak dapat ditulis langsung oleh pengguna. Pengguna dapat membaca job milik sendiri dan membuat job antrean hanya untuk rapatnya yang sudah memiliki audio/transkrip; worker menggunakan service role untuk mengubah status job. Migrasi `20261009120000_finalize_audio_upload.sql` menambahkan RPC `finalize_meeting_audio`, yang mengunci baris rapat dan mengaitkan metadata serta satu job transkripsi dalam transaksi yang sama; pemanggilan ulang untuk object yang sama tidak membuat job kedua. Penghapusan object audio ditambahkan pada B0.8.
+Migrasi `supabase/migrations/20261009000000_meetings_and_jobs.sql` mengaktifkan RLS untuk tabel dan bucket private `meeting-audio` (maksimum 25 MB). Jalur object audio B0.4 adalah `{owner_id}/{meeting_id}/audio`. Policy Storage mensyaratkan segmen pertama sama dengan pengguna terautentikasi dan rapat pada segmen kedua dimiliki pengguna itu. Pemilik dapat membuat rapat dengan `owner_id`, judul, dan tanggal; kolom judul/tanggal dapat diubah oleh pemilik. Kolom status, audio, transkrip, notulen, dan error tidak dapat ditulis langsung oleh pengguna. Pengguna dapat membaca job milik sendiri dan membuat job antrean hanya untuk rapatnya yang sudah memiliki audio/transkrip; worker menggunakan service role untuk mengubah status job. Migrasi `supabase/migrations/20261009120000_finalize_audio_upload.sql` menambahkan RPC `finalize_meeting_audio`, yang mengunci baris rapat dan mengaitkan metadata serta satu job transkripsi dalam transaksi yang sama; pemanggilan ulang untuk object yang sama tidak membuat job kedua. Migrasi `supabase/migrations/20261009130000_transcription_worker.sql` menambahkan klaim atomik, pembaruan lease, serta penyelesaian dan kegagalan job transkripsi; RPC worker hanya dapat dipanggil oleh `service_role`. Penghapusan object audio ditambahkan pada B0.8.
+
+Worker mengklaim satu job antrean atau lease kedaluwarsa dengan `FOR UPDATE SKIP LOCKED`, menambah `attempts`, dan membuat token lease baru. Lease berlaku tiga menit dan diperbarui tiap 30 detik. Worker mencoba maksimal tiga kali; kegagalan menyimpan hanya kode aman `transcription_failed`, tidak menyimpan respons provider. Setelah percobaan ketiga gagal atau proses mati saat percobaan terakhir, job dan rapat berakhir dengan status `failed`; audio tetap ada. Hasil mentah dan perubahan job menjadi `completed` ditulis melalui satu RPC transaksi atomik. Hasil dari lease yang sudah diganti dibuang agar worker lama tidak menimpa hasil baru.
 
 RPC `finalize_meeting_audio` hanya dapat dipanggil dengan service role server, sehingga klien tidak dapat melewati pemeriksaan sesi, kepemilikan, ukuran, dan signature audio yang dilakukan route handler.
 
@@ -81,16 +83,16 @@ RPC `finalize_meeting_audio` hanya dapat dipanggil dengan service role server, s
 - Tabel dan bucket memakai Row Level Security; bucket tidak publik. Server menerbitkan token unggah hanya setelah sesi dan kepemilikan rapat diperiksa. Unggahan sampai 6 MB memakai upload biasa, sedangkan file lebih besar memakai TUS langsung ke Storage.
 - Sebelum job dibuat, server mengunduh object hanya melalui akses pemilik, memeriksa ukuran aktual serta signature isi MP3/M4A/WAV/WebM, lalu memanggil RPC atomik. Jika browser terputus setelah object selesai diunggah, halaman detail mencoba menyelesaikan metadata/job saat dibuka lagi. Sesi TUS yang tidak selesai dikelola Storage dan kedaluwarsa sesuai retensi provider.
 - Server Actions memeriksa sesi terverifikasi dan kepemilikan sebelum mengubah data rapat. RLS menjadi batas otorisasi akhir; Route Handlers memeriksa sesi dan kepemilikan bila endpoint HTTP ditambahkan.
-- Worker memakai kredensial server untuk membaca file dan memperbarui job. Log berisi ID/status, bukan audio, transkrip, atau kunci.
+- Worker memakai kredensial service role server untuk membaca file privat dan memanggil RPC job. Ia memverifikasi jalur object cocok dengan pemilik dan rapat yang diklaim. Log berisi ID/status, bukan audio, transkrip, detail provider, atau kunci.
 - Hapus rapat membersihkan file Storage, jobs, dan hasil. UI mengingatkan pengguna agar memiliki persetujuan peserta sebelum merekam.
 
 ## Batas dan kegagalan
 
 - Maksimum audio MVP 25 MB. Format yang diterima: MP3, M4A, WAV, WebM; tipe MIME dan isi file diverifikasi pada server sebisa mungkin. Browser hanya merekam format yang didukung perangkatnya.
 - File yang lebih besar ditolak dengan penjelasan. Tidak ada pemecahan otomatis di MVP.
-- Worker memakai klaim job atomik, lease, batas percobaan ulang, dan idempotensi agar restart tidak menggandakan rapat atau notulen.
-- Jika transkripsi gagal, status `failed` dan audio tetap tersedia untuk percobaan ulang. Jika ringkasan gagal, transkrip yang sudah jadi tetap tersedia.
-- Menjalankan worker memerlukan proses Node yang terus hidup. Deployment serverless murni tanpa worker terpisah tidak memenuhi desain ini.
+- Worker memakai klaim job atomik, lease, batas tiga percobaan, dan idempotensi agar restart tidak menggandakan atau menimpa transkrip.
+- Jika transkripsi gagal, status `failed` dan audio tetap tersedia untuk percobaan ulang. Pesan dan log tidak memuat isi respons provider atau data rapat.
+- Menjalankan worker memerlukan proses Node yang terus hidup, terpisah dari web. Deployment serverless murni tanpa worker terpisah tidak memenuhi desain ini.
 
 ## Konfigurasi
 

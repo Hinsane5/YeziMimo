@@ -25,11 +25,11 @@ Jalankan setelah plan `01-foundation.md` selesai dan tergabung. Gunakan keputusa
 
 ### Task 3: B0.5 — Worker dan transkripsi
 
-- [ ] Implementasikan worker Node terpisah dan mekanisme klaim job atomik dengan lease, jumlah percobaan, dan idempotensi.
-- [ ] Ambil audio dari private Storage dengan kredensial server, kirim ke OpenAI File Transcription API, dan simpan `raw_transcript` serta status.
-- [ ] Tampilkan status `queued`, `transcribing`, `summarizing`, `ready`, dan `failed` yang tetap benar setelah refresh.
-- [ ] Simpan kegagalan secara aman; kegagalan transkripsi tidak menghapus audio, dan worker dapat melanjutkan setelah restart.
-- [ ] Dokumentasikan cara menjalankan worker lokal dan proses worker terpisah saat deployment.
+- [x] Implementasikan worker Node terpisah dan mekanisme klaim job atomik dengan lease, jumlah percobaan, dan idempotensi.
+- [x] Ambil audio dari private Storage dengan kredensial server, kirim ke OpenAI File Transcription API, dan simpan `raw_transcript` serta status.
+- [x] Tampilkan status `queued`, `transcribing`, `summarizing`, `ready`, dan `failed` yang tetap benar setelah refresh.
+- [x] Simpan kegagalan secara aman; kegagalan transkripsi tidak menghapus audio, dan worker dapat melanjutkan setelah restart.
+- [x] Dokumentasikan cara menjalankan worker lokal dan proses worker terpisah saat deployment.
 
 ### Task 4: B0.6 — Draf notulen terstruktur
 

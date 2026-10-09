@@ -4,6 +4,7 @@ import { test } from "node:test";
 
 const migration = readFileSync("supabase/migrations/20261009000000_meetings_and_jobs.sql", "utf8");
 const audioFinalizeMigration = readFileSync("supabase/migrations/20261009120000_finalize_audio_upload.sql", "utf8");
+const transcriptionWorkerMigration = readFileSync("supabase/migrations/20261009130000_transcription_worker.sql", "utf8");
 
 function getPolicySql(name: string) {
   const start = migration.indexOf(`create policy "${name}"`);
@@ -80,4 +81,21 @@ test("audio finalization validates ownership and attaches audio plus a single jo
   assert.match(audioFinalizeMigration, /where meeting_id = p_meeting_id and kind = 'transcribe'/i);
   assert.match(audioFinalizeMigration, /revoke all on function public\.finalize_meeting_audio[\s\S]*from public, anon, authenticated/i);
   assert.match(audioFinalizeMigration, /grant execute on function public\.finalize_meeting_audio[\s\S]*to service_role/i);
+});
+
+test("worker migration claims jobs atomically with expiring leases and bounded retries", () => {
+  assert.match(transcriptionWorkerMigration, /add column if not exists lease_token uuid/i);
+  assert.match(transcriptionWorkerMigration, /create or replace function public\.claim_transcription_job/i);
+  assert.match(transcriptionWorkerMigration, /for update of j, m skip locked/i);
+  assert.match(transcriptionWorkerMigration, /attempts = j\.attempts \+ 1/i);
+  assert.match(transcriptionWorkerMigration, /lease_until = pg_catalog\.now\(\) \+ \(p_lease_seconds \* interval '1 second'\)/i);
+  assert.match(transcriptionWorkerMigration, /create or replace function public\.renew_transcription_job_lease/i);
+  assert.match(transcriptionWorkerMigration, /create or replace function public\.complete_transcription_job/i);
+  assert.match(transcriptionWorkerMigration, /status = 'summarizing'/i);
+  assert.match(transcriptionWorkerMigration, /set raw_transcript = p_raw_transcript/i);
+  assert.match(transcriptionWorkerMigration, /create or replace function public\.fail_transcription_job/i);
+  assert.match(transcriptionWorkerMigration, /last_error = 'transcription_failed'/i);
+  assert.match(transcriptionWorkerMigration, /status = 'failed', error_code = 'transcription_failed'/i);
+  assert.match(transcriptionWorkerMigration, /revoke all on function public\.claim_transcription_job[\s\S]*from public, anon, authenticated/i);
+  assert.match(transcriptionWorkerMigration, /grant execute on function public\.complete_transcription_job[\s\S]*to service_role/i);
 });
