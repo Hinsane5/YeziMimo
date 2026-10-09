@@ -1,0 +1,108 @@
+# Arsitektur dan tech stack
+
+## Keputusan inti
+
+YeziMimo adalah aplikasi web pemrosesan **setelah rapat**. Audio dapat berasal dari mikrofon browser atau unggahan file. Rapat tidak berlangsung di YeziMimo. Ralphex adalah alat implementasi lokal, bukan layanan yang dipakai pengguna aplikasi.
+
+## Diagram konteks
+
+```mermaid
+flowchart LR
+    U[Pengguna] --> W[Next.js web app]
+    W --> A[Supabase Auth]
+    W --> D[Supabase PostgreSQL]
+    W --> S[Supabase private Storage]
+    W --> J[Job di PostgreSQL]
+    K[Node worker] --> J
+    K --> S
+    K --> O[OpenAI transcription API]
+    K --> L[OpenAI text model]
+    K --> D
+```
+
+## Alur data
+
+```mermaid
+sequenceDiagram
+    actor User as Pengguna
+    participant Web as Browser / Next.js
+    participant Store as Supabase Storage
+    participant DB as PostgreSQL
+    participant Worker as Node worker
+    participant AI as OpenAI API
+    User->>Web: Rekam atau pilih audio
+    Web->>Store: Unggah ke bucket private
+    Web->>DB: Simpan metadata rapat dan job queued
+    Worker->>DB: Klaim job secara atomik
+    Worker->>Store: Baca audio privat
+    Worker->>AI: Minta transkrip
+    AI-->>Worker: Transkrip
+    Worker->>DB: Simpan transkrip dan status summarizing
+    Worker->>AI: Minta draf notulen terstruktur
+    AI-->>Worker: Ringkasan, keputusan, tindak lanjut
+    Worker->>DB: Simpan draf dan status ready
+    Web->>DB: Baca status dan hasil milik pengguna
+    User->>Web: Edit, simpan, unduh
+```
+
+## Komponen dan alasan
+
+| Komponen | Pilihan | Alasan |
+| --- | --- | --- |
+| UI dan API | Next.js App Router + TypeScript | Satu codebase untuk halaman, API, dan validasi tipe. Route Handlers menangani aksi server. |
+| Tampilan | Tailwind CSS | UI responsif dengan setup sederhana. |
+| Perekaman | `getUserMedia()` + `MediaRecorder` | API browser untuk mikrofon; perlu izin dan HTTPS/localhost. |
+| Akun/data/file | Supabase Auth + PostgreSQL + private Storage | Satu layanan untuk akun, data, dan audio; RLS membatasi akses per pemilik. |
+| Transkripsi | OpenAI File Transcription API, model `gpt-transcribe` | Memproses rekaman lengkap dalam bahasa aslinya. Batas unggahan API 25 MB. |
+| Notulen | OpenAI Responses API + Structured Outputs, model `gpt-5.4-mini` | Menghasilkan struktur JSON yang konsisten untuk ringkasan, keputusan, dan tindak lanjut. |
+| Pekerjaan lama | Node.js worker + tabel jobs di PostgreSQL | Pemrosesan AI tidak menahan request web; status dan percobaan ulang tersimpan. |
+
+Model transkripsi atau teks dapat diganti lewat konfigurasi server tanpa mengubah UI. Label pembicara, jika nanti diperlukan, memakai model transkripsi khusus yang menyediakan diarization.
+
+## Model data awal
+
+| Tabel | Kolom utama | Aturan |
+| --- | --- | --- |
+| `meetings` | `id`, `owner_id`, `title`, `meeting_date`, `status`, `audio_path`, `audio_mime`, `audio_size`, `raw_transcript`, `edited_transcript`, `notes_json`, `error_code`, `created_at`, `updated_at` | Pemilik hanya mengakses baris miliknya. `audio_path` mengarah ke bucket private. |
+| `jobs` | `id`, `meeting_id`, `kind`, `status`, `attempts`, `lease_until`, `last_error`, `created_at`, `updated_at` | Worker mengklaim job secara atomik; satu job aktif per jenis pekerjaan dan rapat. |
+
+`notes_json` berisi `summary`, `decisions[]`, dan `action_items[]`. Setiap keputusan/tugas memuat `evidence_text`; tugas juga memuat `owner` dan `due_date` yang boleh kosong. Skema lengkap ditetapkan saat B0.6. Simpan `raw_transcript` tanpa perubahan, dan gunakan `edited_transcript` untuk revisi pengguna. Perubahan transkrip menandai draf notulen sebagai perlu dibuat ulang.
+
+## Keamanan dan privasi
+
+- Client memakai Supabase publishable key dan sesi pengguna. Service role key serta OpenAI API key hanya ada di server/worker.
+- Tabel dan bucket memakai Row Level Security; jalur file mengikuti `owner_id/meeting_id/...` dan bucket tidak publik.
+- Route Handler memeriksa sesi dan kepemilikan sebelum membuat job, memberi akses file, atau menghapus rapat.
+- Worker memakai kredensial server untuk membaca file dan memperbarui job. Log berisi ID/status, bukan audio, transkrip, atau kunci.
+- Hapus rapat membersihkan file Storage, jobs, dan hasil. UI mengingatkan pengguna agar memiliki persetujuan peserta sebelum merekam.
+
+## Batas dan kegagalan
+
+- Maksimum audio MVP 25 MB. Format yang diterima: MP3, M4A, WAV, WebM; tipe MIME dan isi file diverifikasi pada server sebisa mungkin. Browser hanya merekam format yang didukung perangkatnya.
+- File yang lebih besar ditolak dengan penjelasan. Tidak ada pemecahan otomatis di MVP.
+- Worker memakai klaim job atomik, lease, batas percobaan ulang, dan idempotensi agar restart tidak menggandakan rapat atau notulen.
+- Jika transkripsi gagal, status `failed` dan audio tetap tersedia untuk percobaan ulang. Jika ringkasan gagal, transkrip yang sudah jadi tetap tersedia.
+- Menjalankan worker memerlukan proses Node yang terus hidup. Deployment serverless murni tanpa worker terpisah tidak memenuhi desain ini.
+
+## Konfigurasi
+
+Variabel yang direncanakan untuk implementasi; dokumentasikan nilai aktual di `.env.example` saat B0.0:
+
+```text
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+OPENAI_API_KEY=
+OPENAI_TRANSCRIPTION_MODEL=gpt-transcribe
+OPENAI_NOTES_MODEL=gpt-5.4-mini
+```
+
+`OPENAI_NOTES_MODEL` dapat diganti saat implementasi dengan model teks lain yang mendukung Structured Outputs. Aplikasi harus menampilkan kesalahan konfigurasi yang jelas bila layanan dipakai tanpa kunci, tanpa membuat hasil palsu.
+
+## Referensi teknis
+
+- [Ralphex dan format plan](https://github.com/umputun/ralphex#plan-file-format)
+- [Next.js Route Handlers](https://nextjs.org/docs/app/getting-started/route-handlers)
+- [MDN `getUserMedia()`](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia) dan [MediaRecorder](https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder)
+- [OpenAI File Transcription](https://developers.openai.com/api/docs/guides/speech-to-text), [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs), dan [model GPT-5.4 Mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
+- [Supabase Auth dengan Next.js](https://supabase.com/docs/guides/auth/quickstarts/nextjs), [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), dan [resumable uploads](https://supabase.com/docs/guides/storage/uploads/resumable-uploads)

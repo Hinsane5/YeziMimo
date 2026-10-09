@@ -1,0 +1,54 @@
+# YeziMimo
+
+YeziMimo adalah aplikasi web untuk mengubah rekaman rapat menjadi transkrip dan draf notulen berbahasa Indonesia. Rapat berlangsung di luar aplikasi, baik tatap muka maupun melalui layanan lain. Pengguna merekam dengan mikrofon browser atau mengunggah hasil rekaman, lalu memeriksa dan mengedit hasilnya.
+
+**Status:** repository ini baru berisi spesifikasi dan plan implementasi. Aplikasi belum dibuat.
+
+## Dokumen proyek
+
+| Dokumen | Isi |
+| --- | --- |
+| [PRD](docs/prd.md) | Masalah, pengguna, ruang lingkup, alur, dan kriteria sukses |
+| [Features](docs/features.md) | Perilaku setiap fitur MVP dan fitur setelah MVP |
+| [Architecture](docs/architecture.md) | Diagram, komponen, data, keamanan, dan batasan teknis |
+| [Backlog](docs/backlog.md) | Urutan pekerjaan B0.0–B0.9 dan pekerjaan lanjutan |
+| [AGENTS.md](AGENTS.md) | Aturan kerja untuk coding agent |
+| [Ralphex plans](docs/plans/) | Plan implementasi yang dapat dibaca Ralphex |
+
+## Stack yang dipilih
+
+- Next.js App Router, TypeScript, dan Tailwind CSS untuk web dan API.
+- Browser `getUserMedia()` dan `MediaRecorder` untuk merekam audio mikrofon.
+- Supabase Auth, PostgreSQL, dan private Storage untuk akun, data rapat, dan rekaman.
+- OpenAI File Transcription API untuk transkrip; model teks dengan Structured Outputs untuk draf notulen.
+- Node.js worker terpisah untuk memproses antrean transkripsi dan pembuatan notulen.
+
+Pilihan dan alasannya dijelaskan di [arsitektur](docs/architecture.md). Ralphex hanya alat untuk membangun proyek; Ralphex bukan komponen aplikasi saat berjalan.
+
+## Alur pengguna MVP
+
+1. Masuk ke akun dan buat rapat dengan judul serta tanggal.
+2. Rekam melalui mikrofon browser atau unggah audio berukuran paling besar 25 MB.
+3. Tunggu pemrosesan; aplikasi menampilkan status dan alasan jika gagal.
+4. Periksa serta edit transkrip, ringkasan, keputusan, dan tindak lanjut.
+5. Simpan atau unduh notulen sebagai teks/Markdown.
+
+Perekaman mikrofon membutuhkan izin pengguna dan konteks aman (`localhost` atau HTTPS). Rekaman dari Zoom/Meet diunggah sebagai file; MVP tidak menangkap suara tab atau menyelenggarakan panggilan rapat.
+
+## Menjalankan implementasi dengan Ralphex
+
+Ralphex menjalankan plan dari **root repository Git** dan membutuhkan Ralphex serta Codex CLI. Ikuti [petunjuk instalasi Ralphex](https://github.com/umputun/ralphex#installation), lalu jalankan plan berikut secara berurutan dari root repository:
+
+```bash
+ralphex --codex docs/plans/01-foundation.md
+ralphex --codex docs/plans/02-audio-and-ai.md
+ralphex --codex docs/plans/03-review-and-release.md
+```
+
+Plan menggunakan format `### Task N:` dan checkbox sesuai [format resmi Ralphex](https://github.com/umputun/ralphex#plan-file-format). Ralphex membuat branch dan commit otomatis. Selesaikan serta gabungkan plan sebelumnya sebelum menjalankan plan berikutnya. Repo harus memiliki commit awal agar branch dapat dibuat.
+
+Sebelum integrasi sungguhan, siapkan proyek Supabase dan kunci OpenAI. Nilai lingkungan yang akan dipakai aplikasi tercantum di [arsitektur](docs/architecture.md#konfigurasi). Jangan menyimpan kunci ke Git. Implementasi dan verifikasi layanan eksternal membutuhkan kredensial milik pengembang; plan tetap harus memungkinkan lint dan typecheck tanpa kredensial.
+
+## Definisi selesai
+
+MVP selesai jika kriteria pada [PRD](docs/prd.md#kriteria-sukses-mvp) terbukti dengan rekaman contoh berbahasa Indonesia dan pengguna bisa meninjau hasil sebelum mengunduh notulen.
