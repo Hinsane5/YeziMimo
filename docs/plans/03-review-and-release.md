@@ -26,6 +26,6 @@ Jalankan setelah plan `02-audio-and-ai.md` selesai dan tergabung. Plan ini menye
 
 ### Task 3: Dokumentasi operasional
 
-- [ ] Perbarui README dengan langkah setup, migrasi, menjalankan web dan worker, serta variabel lingkungan yang benar.
-- [ ] Tulis langkah verifikasi manual untuk S01–S06, termasuk kebutuhan tiga rekaman berizin dan cara mencatat hasil WER/kesesuaian notulen.
-- [ ] Catat secara eksplisit integrasi yang belum dapat diverifikasi tanpa kredensial atau contoh audio; jangan menandai B0.9 selesai tanpa bukti.
+- [x] Perbarui README dengan langkah setup, migrasi, menjalankan web dan worker, serta variabel lingkungan yang benar.
+- [x] Tulis langkah verifikasi manual untuk S01–S06, termasuk kebutuhan tiga rekaman berizin dan cara mencatat hasil WER/kesesuaian notulen.
+- [x] Catat secara eksplisit integrasi yang belum dapat diverifikasi tanpa kredensial atau contoh audio; jangan menandai B0.9 selesai tanpa bukti.
