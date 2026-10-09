@@ -38,6 +38,8 @@ export type SummaryWorkerDependencies = {
   log?: (event: string, jobId?: string, result?: string) => void;
 };
 
+export type AudioCleanupProcessor = () => Promise<void>;
+
 export type WorkerOnceOptions = {
   signal?: AbortSignal;
   heartbeatIntervalMs?: number;
@@ -178,9 +180,18 @@ export async function runMeetingWorker(
   summarization: SummaryWorkerDependencies,
   signal: AbortSignal,
   pollIntervalMs = 5_000,
+  cleanupPendingAudio?: AudioCleanupProcessor,
 ) {
   let preferSummary = false;
   while (!signal.aborted) {
+    if (cleanupPendingAudio) {
+      try {
+        await cleanupPendingAudio();
+      } catch {
+        transcription.log?.("audio_cleanup_unavailable");
+      }
+    }
+
     try {
       const first = preferSummary
         ? await processNextSummaryJob(summarization, { signal })

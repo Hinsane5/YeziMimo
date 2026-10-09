@@ -29,13 +29,3 @@ export function createMeetingForOwner(
     .select("id")
     .single();
 }
-
-export function deleteMeetingForOwner(supabase: SupabaseClient, meetingId: string, ownerId: string) {
-  return supabase
-    .from("meetings")
-    .delete()
-    .eq("id", meetingId)
-    .eq("owner_id", ownerId)
-    .select("id")
-    .maybeSingle();
-}

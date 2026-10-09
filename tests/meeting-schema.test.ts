@@ -10,6 +10,7 @@ const shutdownReleaseMigration = readFileSync("supabase/migrations/2026100915000
 const jobEnqueueRestrictionMigration = readFileSync("supabase/migrations/20261009160000_restrict_client_job_enqueue.sql", "utf8");
 const meetingEditsMigration = readFileSync("supabase/migrations/20261009170000_meeting_edits_and_export.sql", "utf8");
 const retryTranscriptionMigration = readFileSync("supabase/migrations/20261009180000_retry_transcription.sql", "utf8");
+const deferredAudioCleanupMigration = readFileSync("supabase/migrations/20261009190000_deferred_audio_cleanup.sql", "utf8");
 
 function getPolicySql(name: string) {
   const start = migration.indexOf(`create policy "${name}"`);
@@ -152,4 +153,20 @@ test("transcription retry RPC is owner scoped, resets one failed job, and reuses
   assert.match(retryTranscriptionMigration, /set status = 'queued', attempts = 0[\s\S]*lease_token = null/i);
   assert.match(retryTranscriptionMigration, /revoke all on function public\.retry_meeting_transcription[\s\S]*from public, anon/i);
   assert.match(retryTranscriptionMigration, /grant execute on function public\.retry_meeting_transcription[\s\S]*to authenticated/i);
+});
+
+test("meeting deletion schedules a private delayed cleanup and deletes the owner row atomically", () => {
+  assert.match(deferredAudioCleanupMigration, /create table if not exists public\.pending_audio_deletions/i);
+  assert.match(deferredAudioCleanupMigration, /alter table public\.pending_audio_deletions enable row level security/i);
+  assert.match(deferredAudioCleanupMigration, /revoke all on public\.pending_audio_deletions from public, anon, authenticated/i);
+  assert.match(deferredAudioCleanupMigration, /grant select, delete on public\.pending_audio_deletions to service_role/i);
+  assert.match(deferredAudioCleanupMigration, /drop policy if exists "Owners can delete their meetings" on public\.meetings/i);
+  assert.match(deferredAudioCleanupMigration, /revoke delete on public\.meetings from authenticated/i);
+  assert.match(deferredAudioCleanupMigration, /create or replace function public\.delete_meeting_and_schedule_audio_cleanup/i);
+  assert.match(deferredAudioCleanupMigration, /security definer[\s\S]*set search_path = ''/i);
+  assert.match(deferredAudioCleanupMigration, /m\.owner_id = \(select auth\.uid\(\)\)[\s\S]*for update/i);
+  assert.match(deferredAudioCleanupMigration, /clock_timestamp\(\) \+ interval '27 hours'/i);
+  assert.match(deferredAudioCleanupMigration, /delete from public\.meetings[\s\S]*insert into public\.pending_audio_deletions/i);
+  assert.match(deferredAudioCleanupMigration, /revoke all on function public\.delete_meeting_and_schedule_audio_cleanup\(uuid\) from public, anon/i);
+  assert.match(deferredAudioCleanupMigration, /grant execute on function public\.delete_meeting_and_schedule_audio_cleanup\(uuid\) to authenticated/i);
 });

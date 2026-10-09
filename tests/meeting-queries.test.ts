@@ -3,7 +3,6 @@ import { test } from "node:test";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   createMeetingForOwner,
-  deleteMeetingForOwner,
   getMeetingForOwner,
   listMeetingsForOwner,
 } from "../src/lib/meetings/queries";
@@ -33,18 +32,14 @@ test("meeting list query always scopes results to the verified owner", async () 
   assert.ok(calls.some(([method, ...args]) => method === "order" && args[0] === "created_at"));
 });
 
-test("meeting detail and delete queries require both the meeting id and owner id", async () => {
-  for (const operation of [getMeetingForOwner, deleteMeetingForOwner]) {
-    const { client, calls } = makeClient({ data: { id: "meeting-1" }, error: null });
+test("meeting detail query requires both the meeting id and owner id", async () => {
+  const { client, calls } = makeClient({ data: { id: "meeting-1" }, error: null });
 
-    await operation(client, "meeting-1", "owner-1");
+  await getMeetingForOwner(client, "meeting-1", "owner-1");
 
-    assert.ok(calls.some(([method, column, value]) => method === "eq" && column === "id" && value === "meeting-1"));
-    assert.ok(calls.some(([method, column, value]) => method === "eq" && column === "owner_id" && value === "owner-1"));
-    if (operation === getMeetingForOwner) {
-      assert.ok(calls.some(([method, columns]) => method === "select" && String(columns).includes("notes_needs_regeneration")));
-    }
-  }
+  assert.ok(calls.some(([method, column, value]) => method === "eq" && column === "id" && value === "meeting-1"));
+  assert.ok(calls.some(([method, column, value]) => method === "eq" && column === "owner_id" && value === "owner-1"));
+  assert.ok(calls.some(([method, columns]) => method === "select" && String(columns).includes("notes_needs_regeneration")));
 });
 
 test("meeting creation persists the verified owner rather than a form-supplied owner", async () => {

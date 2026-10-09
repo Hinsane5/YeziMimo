@@ -12,7 +12,7 @@ Dokumen ini menjelaskan perilaku MVP. ID F mengacu ke [PRD](prd.md); ID B mengac
 
 - Pengguna membuat rapat dengan judul wajib dan tanggal rapat.
 - Detail rapat menampilkan audio, status, transkrip, dan notulen jika tersedia.
-- Menghapus rapat membersihkan object audio privat terlebih dahulu, lalu menghapus baris rapat dan jobs/hasil terkait melalui cascade. Jika salah satu langkah gagal, rapat tetap tersedia agar penghapusan dapat dicoba lagi. Tampilkan konfirmasi sebelum menghapus.
+- Menghapus rapat membersihkan object audio privat terlebih dahulu, lalu melalui RPC owner-scoped menghapus baris rapat dan jobs/hasil terkait melalui cascade. RPC juga menjadwalkan penghapusan ulang path audio setelah 27 jam untuk menangani token unggah dan sesi TUS yang sudah terbit. Jika pembersihan awal atau transaksi penghapusan gagal, rapat tetap tersedia agar penghapusan dapat dicoba lagi. Tampilkan konfirmasi sebelum menghapus.
 
 ## F03 — Rekam atau unggah audio
 

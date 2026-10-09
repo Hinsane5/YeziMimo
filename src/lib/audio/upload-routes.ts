@@ -80,6 +80,13 @@ export function createAudioUploadHandlers(dependencies: AudioUploadDependencies)
         const path = `${user.id}/${meetingId}/audio`;
         const { token, error: signError } = await dependencies.createSignedUpload(path);
         if (signError || !token) return jsonError("Unggahan privat belum dapat disiapkan. Coba lagi.", 503);
+
+        // A token is not returned if deletion won the race while Storage signed it.
+        const { meeting: currentMeeting, error: recheckError } = await dependencies.getMeeting(user.id, meetingId);
+        if (recheckError) return jsonError("Rapat belum dapat diperiksa.", 503);
+        if (!currentMeeting) return jsonError("Rapat tidak ditemukan.", 404);
+        if (currentMeeting.audio_path) return jsonError("Audio sudah tersimpan untuk rapat ini.", 409);
+
         const projectUrl = dependencies.getPublicProjectUrl();
         if (!projectUrl) return jsonError("Supabase belum dikonfigurasi.", 503);
 

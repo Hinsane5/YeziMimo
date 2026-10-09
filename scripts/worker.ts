@@ -1,7 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
 import { requestMeetingNotes } from "../src/lib/worker/openai-summary";
 import { requestTranscription } from "../src/lib/worker/openai-transcription";
+import { isMissingStorageObjectError } from "../src/lib/audio/storage-errors";
 import type { MeetingNotesDraft } from "../src/lib/meetings/notes";
+import { processNextPendingAudioDeletion, type PendingAudioDeletion } from "../src/lib/worker/audio-cleanup";
 import {
   runMeetingWorker,
   type SummaryJob,
@@ -27,6 +29,23 @@ type SupabaseWorkerClient = {
   storage: {
     from(bucket: string): {
       download(path: string): PromiseLike<{ data: Blob | null; error: unknown | null }>;
+      remove(paths: string[]): PromiseLike<{ error: unknown | null }>;
+    };
+  };
+};
+type AudioCleanupSupabaseClient = {
+  from(table: "pending_audio_deletions"): {
+    select(columns: "owner_id,meeting_id"): {
+      lte(column: "delete_after", value: string): {
+        order(column: "delete_after", options: { ascending: true }): {
+          limit(count: number): PromiseLike<{ data: PendingAudioDeletion[] | null; error: unknown | null }>;
+        };
+      };
+    };
+    delete(): {
+      eq(column: "owner_id", value: string): {
+        eq(column: "meeting_id", value: string): PromiseLike<{ error: unknown | null }>;
+      };
     };
   };
 };
@@ -241,6 +260,35 @@ function createSummaryWorkerDependencies(
   };
 }
 
+function createAudioCleanupProcessor(supabase: SupabaseWorkerClient) {
+  const cleanupClient = supabase as unknown as AudioCleanupSupabaseClient;
+  return async () => {
+    await processNextPendingAudioDeletion({
+      async getNextPending() {
+        const { data, error } = await cleanupClient
+          .from("pending_audio_deletions")
+          .select("owner_id,meeting_id")
+          .lte("delete_after", new Date().toISOString())
+          .order("delete_after", { ascending: true })
+          .limit(1);
+        return { task: data?.[0] ?? null, error: Boolean(error) };
+      },
+      async removeAudio(path) {
+        const { error } = await supabase.storage.from(AUDIO_BUCKET).remove([path]);
+        return { error: Boolean(error) && !isMissingStorageObjectError(error) };
+      },
+      async deletePending(ownerId, meetingId) {
+        const { error } = await cleanupClient
+          .from("pending_audio_deletions")
+          .delete()
+          .eq("owner_id", ownerId)
+          .eq("meeting_id", meetingId);
+        return { error: Boolean(error) };
+      },
+    });
+  };
+}
+
 async function main() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -267,6 +315,8 @@ async function main() {
     createWorkerDependencies(supabase, apiKey, transcriptionModel),
     createSummaryWorkerDependencies(supabase, apiKey, notesModel),
     shutdown.signal,
+    5_000,
+    createAudioCleanupProcessor(supabase),
   );
   log("worker_stopped");
 }

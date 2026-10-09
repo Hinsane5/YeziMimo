@@ -16,6 +16,7 @@ const migrationFiles = [
   "20261009160000_restrict_client_job_enqueue.sql",
   "20261009170000_meeting_edits_and_export.sql",
   "20261009180000_retry_transcription.sql",
+  "20261009190000_deferred_audio_cleanup.sql",
 ];
 
 const bootstrapSql = `
@@ -216,6 +217,40 @@ test("meeting edits preserve raw transcripts, keep user notes, and require the m
     assert.equal(await query("select has_function_privilege('authenticated', 'public.save_meeting_edits(uuid,boolean,text,boolean,jsonb)', 'EXECUTE')"), "t");
   } finally {
     await query(`delete from public.meetings where id in ('${editedMeetingId}', '${earlyTranscriptEditId}')`);
+    await query(`delete from auth.users where id in ('${ownerId}', '${otherOwnerId}')`);
+  }
+});
+
+test("meeting deletion is owner scoped and leaves a delayed private audio cleanup task", {
+  skip: !databaseUrl ? "Set MEETING_TEST_DATABASE_URL to a disposable PostgreSQL database." : false,
+}, async () => {
+  await runMigrations();
+  const ownerId = randomUUID();
+  const otherOwnerId = randomUUID();
+  await query(`insert into auth.users (id) values ('${ownerId}'), ('${otherOwnerId}')`);
+  const deletedMeetingId = await insertMeeting(ownerId, `rpc-delete-${randomUUID()}`);
+
+  try {
+    const foreignDelete = await query(`select pg_catalog.set_config('request.jwt.claim.sub', '${otherOwnerId}', false); select public.delete_meeting_and_schedule_audio_cleanup('${deletedMeetingId}')`);
+    assert.equal(foreignDelete.split("\n").at(-1), "f");
+    assert.equal(await query(`select count(*) from public.meetings where id = '${deletedMeetingId}'`), "1");
+    assert.equal(await query(`select count(*) from public.pending_audio_deletions where meeting_id = '${deletedMeetingId}'`), "0");
+
+    const ownerDelete = await query(`select pg_catalog.set_config('request.jwt.claim.sub', '${ownerId}', false); select public.delete_meeting_and_schedule_audio_cleanup('${deletedMeetingId}')`);
+    assert.equal(ownerDelete.split("\n").at(-1), "t");
+    assert.equal(await query(`select count(*) from public.meetings where id = '${deletedMeetingId}'`), "0");
+    assert.equal(await query(`select owner_id || ':' || meeting_id from public.pending_audio_deletions where meeting_id = '${deletedMeetingId}'`), `${ownerId}:${deletedMeetingId}`);
+    assert.equal(await query(`select delete_after > clock_timestamp() + interval '26 hours' from public.pending_audio_deletions where meeting_id = '${deletedMeetingId}'`), "t");
+
+    const repeatedDelete = await query(`select pg_catalog.set_config('request.jwt.claim.sub', '${ownerId}', false); select public.delete_meeting_and_schedule_audio_cleanup('${deletedMeetingId}')`);
+    assert.equal(repeatedDelete.split("\n").at(-1), "t");
+    assert.equal(await query("select has_function_privilege('anon', 'public.delete_meeting_and_schedule_audio_cleanup(uuid)', 'EXECUTE')"), "f");
+    assert.equal(await query("select has_table_privilege('authenticated', 'public.pending_audio_deletions', 'SELECT')"), "f");
+    assert.equal(await query("select has_table_privilege('authenticated', 'public.meetings', 'DELETE')"), "f");
+    assert.equal(await query("select has_table_privilege('service_role', 'public.pending_audio_deletions', 'SELECT')"), "t");
+    assert.equal(await query("select has_table_privilege('service_role', 'public.pending_audio_deletions', 'DELETE')"), "t");
+  } finally {
+    await query(`delete from public.pending_audio_deletions where meeting_id = '${deletedMeetingId}'`);
     await query(`delete from auth.users where id in ('${ownerId}', '${otherOwnerId}')`);
   }
 });

@@ -129,7 +129,22 @@ test("audio upload route validates metadata and returns a scoped private upload 
     contentType: "audio/mpeg",
     resumableEndpoint: "https://demo.storage.supabase.co/storage/v1/upload/resumable",
   });
-  assert.deepEqual(success.calls, ["auth", `meeting:${ownerId}:${meetingId}`, `sign:${audioPath}`]);
+  assert.deepEqual(success.calls, ["auth", `meeting:${ownerId}:${meetingId}`, `sign:${audioPath}`, `meeting:${ownerId}:${meetingId}`]);
+});
+
+test("audio upload route does not return a signed token after meeting deletion wins the signing race", async () => {
+  let meetingReads = 0;
+  const inFlight = uploadDependencies({
+    async getMeeting() {
+      meetingReads += 1;
+      return { meeting: meetingReads === 1 ? { audio_path: null } : null, error: false };
+    },
+  });
+
+  const response = await createAudioUploadHandlers(inFlight.value).POST(uploadRequest(), routeContext);
+  assert.equal(response.status, 404);
+  assert.doesNotMatch(await response.text(), /upload-token/);
+  assert.deepEqual(inFlight.calls, ["auth", `meeting:${ownerId}:${meetingId}`, `sign:${audioPath}`, `meeting:${ownerId}:${meetingId}`]);
 });
 
 test("interrupted upload cleanup only removes an unattached object for its owner", async () => {

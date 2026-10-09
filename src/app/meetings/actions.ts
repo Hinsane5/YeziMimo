@@ -5,8 +5,9 @@ import { revalidatePath } from "next/cache";
 import { requireVerifiedUser } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isMeetingId, validateCreateMeetingInput } from "@/lib/meetings/validation";
-import { createMeetingForOwner, deleteMeetingForOwner, getMeetingForOwner } from "@/lib/meetings/queries";
+import { createMeetingForOwner, getMeetingForOwner } from "@/lib/meetings/queries";
 import { deleteMeetingCompletely } from "@/lib/meetings/deletion";
+import { isMissingStorageObjectError } from "@/lib/audio/storage-errors";
 import { parseEditableMeetingNotes, validateEditedTranscript } from "@/lib/meetings/editing";
 import type { MeetingEditActionState } from "@/lib/meetings/action-state";
 
@@ -71,14 +72,13 @@ export async function deleteMeeting(formData: FormData) {
       async removeAudio(path) {
         const { error } = await supabase.storage.from("meeting-audio").remove([path]);
         if (!error) return { error: false };
-        const storageError = error as typeof error & { code?: string; status?: number; statusCode?: string };
-        const isMissing = storageError.status === 404 || storageError.statusCode === "404" ||
-          storageError.code === "NoSuchKey" || storageError.code === "not_found";
-        return { error: !isMissing };
+        return { error: !isMissingStorageObjectError(error) };
       },
-      async deleteMeeting(ownerId, id) {
-        const { error } = await deleteMeetingForOwner(supabase, id, ownerId);
-        return { error: Boolean(error) };
+      async deleteMeeting(_ownerId, id) {
+        const { data, error } = await supabase.rpc("delete_meeting_and_schedule_audio_cleanup", {
+          p_meeting_id: id,
+        });
+        return { error: Boolean(error) || data !== true };
       },
     }, user.id, meetingId);
   } catch {
