@@ -2,7 +2,7 @@
 
 YeziMimo adalah aplikasi web untuk mengubah rekaman rapat menjadi transkrip dan draf notulen berbahasa Indonesia. Rapat berlangsung di luar aplikasi, baik tatap muka maupun melalui layanan lain. Pengguna merekam dengan mikrofon browser atau mengunggah hasil rekaman, lalu memeriksa dan mengedit hasilnya.
 
-**Status:** fondasi aplikasi B0.0, autentikasi B0.1, dan skema serta pengelolaan data rapat B0.2 tersedia. Alur unggah dan pemrosesan audio menyusul pada B0.3–B0.6.
+**Status:** fondasi aplikasi B0.0, autentikasi B0.1, skema dan pengelolaan rapat B0.2, serta rekam/pilih audio dan pratinjau lokal B0.3 tersedia. Unggah privat dan pemrosesan audio menyusul pada B0.4–B0.6.
 
 ## Dokumen proyek
 
@@ -68,7 +68,7 @@ Validasi dapat berjalan tanpa kredensial layanan. `npm run worker` saat ini hany
 ## Alur pengguna MVP
 
 1. Masuk ke akun dan buat rapat dengan judul serta tanggal.
-2. Rekam melalui mikrofon browser atau unggah audio berukuran paling besar 25 MB.
+2. Rekam melalui mikrofon browser atau pilih file MP3/M4A/WAV/WebM hingga 25 MB. Dengarkan pratinjau lokal sebelum unggah; penyimpanan audio privat akan tersedia setelah B0.4.
 3. Tunggu pemrosesan; aplikasi menampilkan status dan alasan jika gagal.
 4. Periksa serta edit transkrip, ringkasan, keputusan, dan tindak lanjut.
 5. Simpan atau unduh notulen sebagai teks/Markdown.

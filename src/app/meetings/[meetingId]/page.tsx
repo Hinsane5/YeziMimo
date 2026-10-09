@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeleteMeetingForm } from "@/app/meetings/DeleteMeetingForm";
+import { AudioCapturePanel } from "@/app/meetings/AudioCapturePanel";
 import { requireVerifiedUser } from "@/lib/auth";
 import { getMeetingStatusLabel, isMeetingId } from "@/lib/meetings/validation";
 import { getMeetingForOwner } from "@/lib/meetings/queries";
@@ -87,7 +88,10 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
               {meeting.audio_path ? (
                 <p>File audio tersimpan secara privat{meeting.audio_size ? ` · ${(meeting.audio_size / (1024 * 1024)).toFixed(1)} MB` : ""}. Pemutaran audio akan tersedia setelah alur unggah selesai disiapkan.</p>
               ) : (
-                <p>Belum ada audio. Fitur unggah dan rekam mikrofon akan tersedia pada tahap berikutnya.</p>
+                <>
+                  <p className="audio-card-intro">Rekam percakapan melalui mikrofon atau pilih file untuk ditinjau sebelum diunggah.</p>
+                  <AudioCapturePanel />
+                </>
               )}
             </section>
             <section className="detail-card" aria-labelledby="transcript-title">

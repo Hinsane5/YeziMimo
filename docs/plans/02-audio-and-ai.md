@@ -11,10 +11,10 @@ Jalankan setelah plan `01-foundation.md` selesai dan tergabung. Gunakan keputusa
 
 ### Task 1: B0.3 — Rekam mikrofon dan pilih file
 
-- [ ] Tambahkan UI izin mikrofon, mulai/berhenti rekaman, durasi, dan pemutaran hasil sebelum unggah.
-- [ ] Pilih MIME rekaman memakai `MediaRecorder.isTypeSupported()` dan tangani browser tanpa dukungan/izin.
-- [ ] Tambahkan pemilih file MP3, M4A, WAV, WebM dengan pesan untuk format atau ukuran yang salah.
-- [ ] Pastikan UI menyampaikan bahwa peserta rapat perlu menyetujui perekaman.
+- [x] Tambahkan UI izin mikrofon, mulai/berhenti rekaman, durasi, dan pemutaran hasil sebelum unggah.
+- [x] Pilih MIME rekaman memakai `MediaRecorder.isTypeSupported()` dan tangani browser tanpa dukungan/izin.
+- [x] Tambahkan pemilih file MP3, M4A, WAV, WebM dengan pesan untuk format atau ukuran yang salah.
+- [x] Pastikan UI menyampaikan bahwa peserta rapat perlu menyetujui perekaman.
 
 ### Task 2: B0.4 — Unggah audio private
 

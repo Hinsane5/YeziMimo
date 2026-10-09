@@ -171,6 +171,41 @@ h1 { max-width: 600px; margin: 0; color: #183e38; font-family: Georgia, "Times N
 .danger-button { padding: 10px 14px; border: 1px solid #ead1ca; border-radius: 999px; background: #fff; color: #984636; cursor: pointer; font: inherit; font-size: 11px; font-weight: 700; }
 .danger-button:hover { background: #fff3ef; }
 
+.detail-card .audio-card-intro { margin: 0 0 16px; }
+.audio-capture-panel { display: grid; gap: 12px; }
+.consent-reminder { display: flex; align-items: flex-start; gap: 9px; padding: 11px 12px; border: 1px solid #eee2bf; border-radius: 10px; background: #fffaf0; color: #7c663c; }
+.consent-reminder-icon { display: grid; flex: 0 0 16px; width: 16px; height: 16px; place-items: center; border: 1px solid currentColor; border-radius: 50%; font-family: Georgia, serif; font-size: 11px; font-style: italic; }
+.consent-reminder p { color: inherit; font-size: 11px; line-height: 1.5; }
+.microphone-status { display: flex; align-items: center; gap: 7px; color: #78847a; font-size: 10px; }
+.microphone-status-dot { width: 7px; height: 7px; border-radius: 50%; background: #c5a05e; }
+.microphone-status-granted { background: #4c9a70; }
+.audio-capture-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.record-button,.file-picker-button { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 8px; padding: 0 13px; border: 1px solid #dce4da; border-radius: 9px; background: #fff; color: #365643; cursor: pointer; font: inherit; font-size: 10px; font-weight: 700; }
+.record-button { border-color: #2e7656; background: #2e7656; color: white; }
+.record-button:hover { background: #245e45; }
+.record-button:disabled { cursor: wait; opacity: .72; }
+.record-button-active { border-color: #a84e3e; background: #a84e3e; }
+.record-button-active:hover { background: #8e3f32; }
+.record-indicator { width: 8px; height: 8px; border-radius: 50%; background: #f2a29a; }
+.record-button:not(.record-button-active) .record-indicator { background: #f6c6bc; }
+.recording-duration { min-width: 42px; color: #4c5c4e; font-variant-numeric: tabular-nums; font-size: 11px; font-weight: 700; }
+.audio-control-divider { width: 1px; height: 24px; margin: 0 2px; background: #e4e9e1; }
+.file-picker-button:hover { background: #f5f8f3; }
+.file-picker-disabled { cursor: not-allowed; opacity: .55; }
+.visually-hidden-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+.file-picker-button:has(+ .visually-hidden-input:focus-visible) { outline: 3px solid rgba(91,137,99,.35); outline-offset: 2px; }
+.detail-card .audio-file-help { margin: -3px 0 0; color: #8a958a; font-size: 10px; }
+.detail-card .audio-feedback { margin: 0; padding: 10px 12px; border-radius: 9px; font-size: 10px; line-height: 1.55; }
+.detail-card .audio-feedback-error { background: #fff1ed; color: #8b3e2f; }
+.detail-card .audio-feedback-notice { background: #eef7ed; color: #356341; }
+.audio-preview { display: grid; gap: 9px; padding: 12px; border: 1px solid #e4e9e1; border-radius: 10px; background: #fafbf8; }
+.audio-preview-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #48614c; font-size: 10px; }
+.audio-preview-heading strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.audio-preview-heading span.audio-preview-size { flex: 0 0 auto; color: #879187; font-variant-numeric: tabular-nums; }
+.audio-preview audio { width: 100%; height: 36px; }
+.audio-capture-panel .audio-preview { margin-top: 2px; }
+.audio-capture-panel button:focus-visible,.audio-capture-panel label:focus-visible { outline: 3px solid rgba(91,137,99,.35); outline-offset: 2px; }
+
 @media (max-width: 620px) {
   .topbar-note { display: none; }
   .auth-shell { padding-top: 22px; }
@@ -187,4 +222,7 @@ h1 { max-width: 600px; margin: 0; color: #183e38; font-family: Georgia, "Times N
   .meeting-detail-grid { grid-template-columns: 1fr; }
   .detail-card-wide { grid-column: auto; }
   .meeting-detail-footer { align-items: flex-start; flex-direction: column; }
+  .audio-capture-controls { gap: 8px; }
+  .record-button,.file-picker-button { min-height: 42px; }
+  .audio-control-divider { display: none; }
 }
