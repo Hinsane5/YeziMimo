@@ -11,11 +11,11 @@ Bangun fondasi web, autentikasi, skema data, dan halaman rapat sesuai `docs/prd.
 
 ### Task 1: B0.0 — Siapkan aplikasi Next.js
 
-- [ ] Buat aplikasi Next.js App Router, TypeScript, dan Tailwind di root repository tanpa menimpa dokumen yang ada.
-- [ ] Sediakan script `dev`, `build`, `lint`, `typecheck`, dan `worker` pada `package.json`; script worker boleh berupa entrypoint awal yang jelas sampai B0.5.
-- [ ] Buat halaman awal yang menjelaskan alur YeziMimo dan status konfigurasi bila variabel layanan belum tersedia.
-- [ ] Tambahkan `.env.example` untuk seluruh variabel pada arsitektur dan pastikan rahasia tidak masuk Git.
-- [ ] Perbarui README dengan cara instal dependensi dan menjalankan aplikasi lokal sesuai implementasi nyata.
+- [x] Buat aplikasi Next.js App Router, TypeScript, dan Tailwind di root repository tanpa menimpa dokumen yang ada.
+- [x] Sediakan script `dev`, `build`, `lint`, `typecheck`, dan `worker` pada `package.json`; script worker boleh berupa entrypoint awal yang jelas sampai B0.5.
+- [x] Buat halaman awal yang menjelaskan alur YeziMimo dan status konfigurasi bila variabel layanan belum tersedia.
+- [x] Tambahkan `.env.example` untuk seluruh variabel pada arsitektur dan pastikan rahasia tidak masuk Git.
+- [x] Perbarui README dengan cara instal dependensi dan menjalankan aplikasi lokal sesuai implementasi nyata.
 
 ### Task 2: B0.1 — Autentikasi dan halaman privat
 

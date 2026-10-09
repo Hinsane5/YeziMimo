@@ -2,7 +2,7 @@
 
 YeziMimo adalah aplikasi web untuk mengubah rekaman rapat menjadi transkrip dan draf notulen berbahasa Indonesia. Rapat berlangsung di luar aplikasi, baik tatap muka maupun melalui layanan lain. Pengguna merekam dengan mikrofon browser atau mengunggah hasil rekaman, lalu memeriksa dan mengedit hasilnya.
 
-**Status:** repository ini baru berisi spesifikasi dan plan implementasi. Aplikasi belum dibuat.
+**Status:** fondasi aplikasi B0.0 tersedia. Halaman awal dan konfigurasi proyek sudah dapat dijalankan; autentikasi, pengelolaan rapat, unggah audio, dan pemrosesan AI akan ditambahkan pada task berikutnya.
 
 ## Dokumen proyek
 
@@ -24,6 +24,28 @@ YeziMimo adalah aplikasi web untuk mengubah rekaman rapat menjadi transkrip dan 
 - Node.js worker terpisah untuk memproses antrean transkripsi dan pembuatan notulen.
 
 Pilihan dan alasannya dijelaskan di [arsitektur](docs/architecture.md). Ralphex hanya alat untuk membangun proyek; Ralphex bukan komponen aplikasi saat berjalan.
+
+## Menjalankan aplikasi lokal
+
+Persyaratan: Node.js 20.9 atau lebih baru dan npm.
+
+```bash
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+Buka `http://localhost:3000`. Halaman awal menunjukkan apakah variabel Supabase dan worker sudah diisi. Pemeriksaan ini hanya memeriksa keberadaan variabel, bukan menghubungi layanan. Isi `.env.local` dengan nilai dari proyek Supabase dan akun OpenAI milik pengembang; file ini diabaikan Git. Kunci service role dan OpenAI hanya boleh digunakan di server/worker. Model dapat memakai nilai bawaan pada `.env.example`.
+
+Perintah proyek:
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+```
+
+Ketiganya dapat berjalan tanpa kredensial layanan. `npm run worker` saat ini hanya menampilkan bahwa worker belum tersedia; pemrosesan job akan dibuat pada backlog B0.5.
 
 ## Alur pengguna MVP
 

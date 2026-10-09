@@ -1,0 +1,45 @@
+{
+  "name": "yezimimo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "YeziMimo adalah aplikasi web untuk mengubah rekaman rapat menjadi transkrip dan draf notulen berbahasa Indonesia. Rapat berlangsung di luar aplikasi, baik tatap muka maupun melalui layanan lain. Pengguna merekam dengan mikrofon browser atau mengunggah hasil rekaman, lalu memeriksa dan mengedit hasilnya.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "lint": "biome lint .",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/runtime-configuration.test.ts",
+    "worker": "node scripts/worker-placeholder.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Hinsane5/YeziMimo.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/Hinsane5/YeziMimo/issues"
+  },
+  "homepage": "https://github.com/Hinsane5/YeziMimo#readme",
+  "dependencies": {
+    "next": "^16.4.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.15",
+    "@tailwindcss/postcss": "^4.3.3",
+    "@types/node": "^26.6.4",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3"
+  }
+}
