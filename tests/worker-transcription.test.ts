@@ -110,6 +110,45 @@ test("summary worker stores a draft under its lease and does not log private dat
   assert.doesNotMatch(JSON.stringify(events), /Draf privat|Kita rapat/);
 });
 
+test("summary worker aborts generation and marks the attempt stale after losing its lease", async () => {
+  const calls: string[] = [];
+  const events: string[] = [];
+  const dependencies: SummaryWorkerDependencies = {
+    async claimJob() { calls.push("claim"); return summaryJob; },
+    async renewLease() { calls.push("renew"); return false; },
+    async summarize(_claimed, signal) {
+      calls.push("summarize");
+      return new Promise((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+      });
+    },
+    async completeJob() { calls.push("complete"); return true; },
+    async failJob() { calls.push("fail"); return "stale"; },
+    log(event, _jobId, result) { events.push(`${event}:${result ?? ""}`); },
+  };
+
+  await processNextSummaryJob(dependencies, { heartbeatIntervalMs: 5 });
+  assert.deepEqual(calls, ["claim", "summarize", "renew", "fail"]);
+  assert.deepEqual(events, ["summary_attempt_finished:stale"]);
+});
+
+test("summary worker discards a draft when its lease was replaced before commit", async () => {
+  const calls: string[] = [];
+  const events: string[] = [];
+  const dependencies: SummaryWorkerDependencies = {
+    async claimJob() { return summaryJob; },
+    async renewLease() { return true; },
+    async summarize() { calls.push("summarize"); return { summary: "draf" }; },
+    async completeJob() { calls.push("complete"); return false; },
+    async failJob() { calls.push("fail"); return "retry"; },
+    log(event) { events.push(event); },
+  };
+
+  await processNextSummaryJob(dependencies, { heartbeatIntervalMs: 0 });
+  assert.deepEqual(calls, ["summarize", "complete"]);
+  assert.deepEqual(events, ["summary_result_discarded"]);
+});
+
 test("summary failure marks a safe retry state without altering the transcript", async () => {
   const calls: string[] = [];
   const events: string[] = [];

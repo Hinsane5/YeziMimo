@@ -111,18 +111,192 @@ export function validateAudioUploadMetadata(file: AudioFileMetadata): AudioUploa
   };
 }
 
-export function detectAudioContentType(bytes: Uint8Array): string | null {
-  if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
-    bytes[8] === 0x57 && bytes[9] === 0x41 && bytes[10] === 0x56 && bytes[11] === 0x45) {
-    return "audio/wav";
+type IsoBox = { type: string; payloadStart: number; end: number };
+
+function readAscii(bytes: Uint8Array, start: number, length: number) {
+  return String.fromCharCode(...bytes.subarray(start, start + length));
+}
+
+function readIsoBox(bytes: Uint8Array, start: number, limit: number): IsoBox | null {
+  if (start + 8 > limit) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let size = view.getUint32(start, false);
+  let headerSize = 8;
+  if (size === 1) {
+    if (start + 16 > limit) return null;
+    const extendedSize = view.getBigUint64(start + 8, false);
+    if (extendedSize > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+    size = Number(extendedSize);
+    headerSize = 16;
+  } else if (size === 0) {
+    size = limit - start;
   }
+  if (size < headerSize || start + size > limit) return null;
+  return {
+    type: readAscii(bytes, start + 4, 4),
+    payloadStart: start + headerSize,
+    end: start + size,
+  };
+}
+
+function readIsoBoxes(bytes: Uint8Array, start: number, end: number): IsoBox[] | null {
+  const boxes: IsoBox[] = [];
+  let offset = start;
+  while (offset < end) {
+    const box = readIsoBox(bytes, offset, end);
+    if (!box) return null;
+    boxes.push(box);
+    offset = box.end;
+  }
+  return offset === end ? boxes : null;
+}
+
+function detectAudioOnlyMp4(bytes: Uint8Array) {
+  const topLevel = readIsoBoxes(bytes, 0, bytes.length);
+  if (!topLevel?.some((box) => box.type === "ftyp")) return null;
+  const movie = topLevel.find((box) => box.type === "moov");
+  if (!movie) return null;
+
+  const movieBoxes = readIsoBoxes(bytes, movie.payloadStart, movie.end);
+  if (!movieBoxes) return null;
+  let hasAudio = false;
+  let hasVideo = false;
+  for (const track of movieBoxes.filter((box) => box.type === "trak")) {
+    const trackBoxes = readIsoBoxes(bytes, track.payloadStart, track.end);
+    if (!trackBoxes) return null;
+    for (const media of trackBoxes.filter((box) => box.type === "mdia")) {
+      const mediaBoxes = readIsoBoxes(bytes, media.payloadStart, media.end);
+      if (!mediaBoxes) return null;
+      const handler = mediaBoxes.find((box) => box.type === "hdlr");
+      if (!handler || handler.payloadStart + 12 > handler.end) continue;
+      const handlerType = readAscii(bytes, handler.payloadStart + 8, 4);
+      if (handlerType === "soun") hasAudio = true;
+      if (handlerType === "vide") hasVideo = true;
+    }
+  }
+  return hasAudio && !hasVideo ? "audio/mp4" : null;
+}
+
+type EbmlElement = { id: number; payloadStart: number; end: number; unknownSize: boolean };
+
+function readEbmlVint(bytes: Uint8Array, offset: number, identifier: boolean) {
+  if (offset >= bytes.length || bytes[offset] === 0) return null;
+  let marker = 0x80;
+  let length = 1;
+  while ((bytes[offset] & marker) === 0 && length <= 8) {
+    marker >>= 1;
+    length += 1;
+  }
+  if (length > 8 || offset + length > bytes.length || (identifier && length > 4)) return null;
+
+  let value = identifier ? bytes[offset] : bytes[offset] & (marker - 1);
+  for (let index = 1; index < length; index += 1) value = value * 256 + bytes[offset + index];
+  const unknownSize = !identifier && value === 2 ** (7 * length) - 1;
+  if (!unknownSize && !Number.isSafeInteger(value)) return null;
+  return { length, value, unknownSize };
+}
+
+function readEbmlElement(bytes: Uint8Array, offset: number, limit: number): EbmlElement | null {
+  const id = readEbmlVint(bytes, offset, true);
+  if (!id) return null;
+  const size = readEbmlVint(bytes, offset + id.length, false);
+  if (!size) return null;
+  const payloadStart = offset + id.length + size.length;
+  if (size.unknownSize) {
+    if (id.value !== 0x18538067) return null;
+    return { id: id.value, payloadStart, end: limit, unknownSize: true };
+  }
+  const end = payloadStart + size.value;
+  if (end > limit) return null;
+  return { id: id.value, payloadStart, end, unknownSize: false };
+}
+
+function hasAudioOnlyWebmTracks(bytes: Uint8Array, tracks: EbmlElement) {
+  let hasAudio = false;
+  let hasVideo = false;
+  let offset = tracks.payloadStart;
+  while (offset < tracks.end) {
+    const entry = readEbmlElement(bytes, offset, tracks.end);
+    if (!entry || entry.unknownSize) return false;
+    if (entry.id === 0xae) {
+      let childOffset = entry.payloadStart;
+      while (childOffset < entry.end) {
+        const child = readEbmlElement(bytes, childOffset, entry.end);
+        if (!child || child.unknownSize) return false;
+        if (child.id === 0x83 && child.end > child.payloadStart && child.end - child.payloadStart <= 8) {
+          let trackType = 0;
+          for (let index = child.payloadStart; index < child.end; index += 1) {
+            trackType = trackType * 256 + bytes[index];
+          }
+          if (trackType === 1) hasVideo = true;
+          if (trackType === 2) hasAudio = true;
+        }
+        childOffset = child.end;
+      }
+    }
+    offset = entry.end;
+  }
+  return hasAudio && !hasVideo;
+}
+
+function detectAudioOnlyWebm(bytes: Uint8Array) {
+  let offset = 0;
+  let segment: EbmlElement | null = null;
+  while (offset < bytes.length) {
+    const element = readEbmlElement(bytes, offset, bytes.length);
+    if (!element) return null;
+    if (element.id === 0x18538067) {
+      segment = element;
+      break;
+    }
+    if (element.unknownSize) return null;
+    offset = element.end;
+  }
+  if (!segment) return null;
+
+  offset = segment.payloadStart;
+  while (offset < segment.end) {
+    const element = readEbmlElement(bytes, offset, segment.end);
+    if (!element) return null;
+    if (element.id === 0x1654ae6b) {
+      return hasAudioOnlyWebmTracks(bytes, element) ? "audio/webm" : null;
+    }
+    if (element.unknownSize || element.id === 0x1f43b675) return null;
+    offset = element.end;
+  }
+  return null;
+}
+
+function detectAudioWav(bytes: Uint8Array) {
+  if (bytes.length < 12 || readAscii(bytes, 0, 4) !== "RIFF" || readAscii(bytes, 8, 4) !== "WAVE") return false;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const riffEnd = Math.min(bytes.length, view.getUint32(4, true) + 8);
+  let offset = 12;
+  while (offset + 8 <= riffEnd) {
+    const chunkSize = view.getUint32(offset + 4, true);
+    const dataStart = offset + 8;
+    const chunkEnd = dataStart + chunkSize;
+    if (chunkEnd > riffEnd) return false;
+    if (readAscii(bytes, offset, 4) === "fmt " && chunkSize >= 16) {
+      const format = view.getUint16(dataStart, true);
+      const channels = view.getUint16(dataStart + 2, true);
+      const sampleRate = view.getUint32(dataStart + 4, true);
+      return format !== 0 && channels > 0 && sampleRate > 0;
+    }
+    offset = chunkEnd + (chunkSize % 2);
+  }
+  return false;
+}
+
+export function detectAudioContentType(bytes: Uint8Array): string | null {
+  if (detectAudioWav(bytes)) return "audio/wav";
 
   if (bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) {
-    return "audio/webm";
+    return detectAudioOnlyWebm(bytes);
   }
 
-  if (bytes.length >= 8 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
-    return "audio/mp4";
+  if (bytes.length >= 8 && readAscii(bytes, 4, 4) === "ftyp") {
+    return detectAudioOnlyMp4(bytes);
   }
 
   if (bytes.length >= 3 && bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) {

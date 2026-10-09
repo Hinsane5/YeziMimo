@@ -12,6 +12,69 @@ import {
   validateAudioUploadMetadata,
 } from "../src/lib/audio/validation";
 
+function concatBytes(...parts: Uint8Array[]) {
+  const result = new Uint8Array(parts.reduce((length, part) => length + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    result.set(part, offset);
+    offset += part.length;
+  }
+  return result;
+}
+
+function isoBox(type: string, payload: Uint8Array) {
+  const result = new Uint8Array(8 + payload.length);
+  const view = new DataView(result.buffer);
+  view.setUint32(0, result.length, false);
+  result.set(new TextEncoder().encode(type), 4);
+  result.set(payload, 8);
+  return result;
+}
+
+function makeMp4(handlerType: "soun" | "vide") {
+  const ftyp = isoBox("ftyp", concatBytes(new TextEncoder().encode("M4A "), new Uint8Array(4)));
+  const handler = new Uint8Array(12);
+  handler.set(new TextEncoder().encode(handlerType), 8);
+  const hdlr = isoBox("hdlr", handler);
+  const mdia = isoBox("mdia", hdlr);
+  const trak = isoBox("trak", mdia);
+  const moov = isoBox("moov", trak);
+  return concatBytes(ftyp, moov);
+}
+
+function ebmlElement(id: number[], payload: Uint8Array) {
+  assert.ok(payload.length < 127);
+  return concatBytes(new Uint8Array([...id, 0x80 | payload.length]), payload);
+}
+
+function makeWebm(trackTypes: number[], unknownSegmentSize = false) {
+  const tracks = ebmlElement([0x16, 0x54, 0xae, 0x6b], concatBytes(...trackTypes.map((trackType) =>
+    ebmlElement([0xae], ebmlElement([0x83], new Uint8Array([trackType]))),
+  )));
+  const segment = unknownSegmentSize
+    ? concatBytes(new Uint8Array([0x18, 0x53, 0x80, 0x67, 0xff]), tracks)
+    : ebmlElement([0x18, 0x53, 0x80, 0x67], tracks);
+  const docType = ebmlElement([0x42, 0x82], new TextEncoder().encode("webm"));
+  const header = ebmlElement([0x1a, 0x45, 0xdf, 0xa3], docType);
+  return concatBytes(header, segment);
+}
+
+function makeWav() {
+  const bytes = new Uint8Array(36);
+  const view = new DataView(bytes.buffer);
+  bytes.set(new TextEncoder().encode("RIFF"), 0);
+  view.setUint32(4, 28, true);
+  bytes.set(new TextEncoder().encode("WAVEfmt "), 8);
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, 44_100, true);
+  view.setUint32(28, 88_200, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  return bytes;
+}
+
 test("recorder format selection uses the first MIME type supported by the browser", () => {
   assert.equal(getSupportedRecorderMimeType((type) => type === "audio/mp4"), "audio/mp4");
   assert.equal(getSupportedRecorderMimeType(() => false), null);
@@ -70,11 +133,16 @@ test("server upload metadata validation returns a canonical storage MIME type", 
   assert.equal(validateAudioUploadMetadata({ name: "rapat.mp3", type: "audio/mpeg", size: MAX_AUDIO_FILE_SIZE + 1 }), null);
 });
 
-test("server-side content sniffing recognizes supported audio signatures and rejects mismatches", () => {
+test("server-side content sniffing validates audio tracks and rejects video containers", () => {
   assert.equal(detectAudioContentType(new Uint8Array([0x49, 0x44, 0x33, 0x04, 0x00])), "audio/mpeg");
   assert.equal(detectAudioContentType(new Uint8Array([0xff, 0xfb, 0x90, 0x64])), "audio/mpeg");
-  assert.equal(detectAudioContentType(new Uint8Array([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70])), "audio/mp4");
-  assert.equal(detectAudioContentType(new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45])), "audio/wav");
-  assert.equal(detectAudioContentType(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3])), "audio/webm");
+  assert.equal(detectAudioContentType(makeMp4("soun")), "audio/mp4");
+  assert.equal(detectAudioContentType(makeMp4("vide")), null);
+  assert.equal(detectAudioContentType(makeWebm([2])), "audio/webm");
+  assert.equal(detectAudioContentType(makeWebm([2], true)), "audio/webm");
+  assert.equal(detectAudioContentType(makeWebm([1])), null);
+  assert.equal(detectAudioContentType(makeWebm([2, 1])), null);
+  assert.equal(detectAudioContentType(makeWav()), "audio/wav");
+  assert.equal(detectAudioContentType(new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45])), null);
   assert.equal(detectAudioContentType(new Uint8Array([0x00, 0x01, 0x02, 0x03])), null);
 });

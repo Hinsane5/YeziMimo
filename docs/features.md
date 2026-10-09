@@ -12,7 +12,7 @@ Dokumen ini menjelaskan perilaku MVP. ID F mengacu ke [PRD](prd.md); ID B mengac
 
 - Pengguna membuat rapat dengan judul wajib dan tanggal rapat.
 - Detail rapat menampilkan audio, status, transkrip, dan notulen jika tersedia.
-- Menghapus rapat juga menghapus file audio serta hasil pemrosesan terkait. Tampilkan konfirmasi sebelum menghapus.
+- Menghapus rapat menghapus baris rapat dan hasil pemrosesan terkait. Object audio Storage belum dibersihkan pada MVP saat ini; pembersihan dijadwalkan pada B0.8. Tampilkan konfirmasi sebelum menghapus.
 
 ## F03 — Rekam atau unggah audio
 

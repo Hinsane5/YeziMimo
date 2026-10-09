@@ -151,22 +151,6 @@ export async function processNextSummaryJob(
   return true;
 }
 
-export async function runTranscriptionWorker(
-  dependencies: WorkerDependencies,
-  signal: AbortSignal,
-  pollIntervalMs = 5_000,
-) {
-  while (!signal.aborted) {
-    try {
-      const processed = await processNextTranscriptionJob(dependencies, { signal });
-      if (!processed) await wait(pollIntervalMs, signal);
-    } catch {
-      dependencies.log?.("worker_queue_unavailable");
-      await wait(pollIntervalMs, signal);
-    }
-  }
-}
-
 export async function runMeetingWorker(
   transcription: WorkerDependencies,
   summarization: SummaryWorkerDependencies,

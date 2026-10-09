@@ -1,0 +1,148 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
+import { test } from "node:test";
+
+const execFileAsync = promisify(execFile);
+const databaseUrl = process.env.MEETING_TEST_DATABASE_URL;
+const migrationFiles = [
+  "20261009000000_meetings_and_jobs.sql",
+  "20261009120000_finalize_audio_upload.sql",
+  "20261009130000_transcription_worker.sql",
+  "20261009140000_structured_meeting_notes.sql",
+];
+
+const bootstrapSql = `
+do $$ begin
+  if not exists (select 1 from pg_catalog.pg_roles where rolname = 'anon') then create role anon nologin; end if;
+  if not exists (select 1 from pg_catalog.pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+  if not exists (select 1 from pg_catalog.pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
+end $$;
+create schema if not exists auth;
+create schema if not exists storage;
+create table if not exists auth.users (id uuid primary key);
+create or replace function auth.uid() returns uuid
+language sql stable
+as $$ select nullif(pg_catalog.current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+create table if not exists storage.buckets (
+  id text primary key,
+  name text not null,
+  public boolean not null default false,
+  file_size_limit bigint,
+  allowed_mime_types text[]
+);
+create table if not exists storage.objects (
+  id uuid primary key default gen_random_uuid(),
+  bucket_id text not null,
+  name text not null
+);
+create or replace function storage.foldername(object_name text) returns text[]
+language sql immutable
+as $$ select (pg_catalog.string_to_array(object_name, '/'))[1:pg_catalog.array_length(pg_catalog.string_to_array(object_name, '/'), 1) - 1] $$;
+`;
+
+async function psql(args: string[]) {
+  if (!databaseUrl) throw new Error("meeting_test_database_url_required");
+  try {
+    const { stdout } = await execFileAsync("psql", [databaseUrl, "-X", "-A", "-t", "-q", "-v", "ON_ERROR_STOP=1", ...args], {
+      encoding: "utf8",
+    });
+    return stdout.trim();
+  } catch (error) {
+    const details = error && typeof error === "object" && "stderr" in error ? String(error.stderr) : "";
+    throw new Error(`meeting_rpc_integration_failed; check psql and the disposable PostgreSQL database. ${details.replaceAll(databaseUrl, "<database-url>").trim()}`);
+  }
+}
+
+async function query(sql: string) {
+  return psql(["-c", sql]);
+}
+
+async function runMigrations() {
+  await psql(["-c", bootstrapSql]);
+  for (const file of migrationFiles) {
+    await psql(["-f", join(process.cwd(), "supabase/migrations", file)]);
+  }
+}
+
+function insertMeeting(ownerId: string, title: string) {
+  return query(`insert into public.meetings (owner_id, title, meeting_date) values ('${ownerId}', '${title}', date '2026-10-09') returning id::text`);
+}
+
+function finalizeAudio(ownerId: string, meetingId: string) {
+  return query(`select public.finalize_meeting_audio(
+    '${ownerId}', '${meetingId}', '${ownerId}/${meetingId}/audio', 'audio/mpeg', 100
+  )`);
+}
+
+function claimSql(functionName: "claim_transcription_job" | "claim_summarization_job") {
+  return `select job_id::text || ':' || lease_token::text from public.${functionName}()`;
+}
+
+test("PostgreSQL job RPCs enforce idempotency, exclusive claims, leases, retries, and owner-scoped summary retry", {
+  skip: !databaseUrl ? "Set MEETING_TEST_DATABASE_URL to a disposable PostgreSQL database." : false,
+}, async () => {
+  await runMigrations();
+  const ownerId = randomUUID();
+  const otherOwnerId = randomUUID();
+  const prefix = `rpc-test-${randomUUID()}`;
+  await query(`insert into auth.users (id) values ('${ownerId}'), ('${otherOwnerId}')`);
+
+  const meetingIds: string[] = [];
+  try {
+    const idempotentMeetingId = await insertMeeting(ownerId, `${prefix}-idempotent`);
+    meetingIds.push(idempotentMeetingId);
+    assert.equal(await finalizeAudio(ownerId, idempotentMeetingId), "created");
+    assert.equal(await finalizeAudio(ownerId, idempotentMeetingId), "existing");
+    assert.equal(await query(`select count(*) from public.jobs where meeting_id = '${idempotentMeetingId}' and kind = 'transcribe'`), "1");
+
+    const concurrentMeetingId = await insertMeeting(ownerId, `${prefix}-concurrent`);
+    meetingIds.push(concurrentMeetingId);
+    await finalizeAudio(ownerId, concurrentMeetingId);
+    await query(`update public.jobs set status = 'completed' where meeting_id = '${idempotentMeetingId}' and kind = 'transcribe'`);
+    const [claimA, claimB] = await Promise.all([query(claimSql("claim_transcription_job")), query(claimSql("claim_transcription_job"))]);
+    const claims = [claimA, claimB].filter(Boolean);
+    assert.equal(claims.length, 1, "concurrent workers must receive at most one copy of a single queued job");
+    const [claimedJobId, originalToken] = claims[0].split(":");
+    assert.ok(claimedJobId && originalToken);
+
+    await query(`update public.jobs set lease_until = pg_catalog.now() - interval '1 second' where id = '${claimedJobId}'`);
+    const replacement = (await query(claimSql("claim_transcription_job"))).split(":");
+    assert.equal(replacement[0], claimedJobId);
+    const replacementToken = replacement[1];
+    assert.ok(replacementToken && replacementToken !== originalToken);
+    assert.equal(await query(`select public.complete_transcription_job('${claimedJobId}', '${originalToken}', 'stale transcript')`), "f");
+    assert.equal(await query(`select public.complete_transcription_job('${claimedJobId}', '${replacementToken}', 'Kita sepakat mengirim rancangan.')`), "t");
+
+    const retryMeetingId = await insertMeeting(ownerId, `${prefix}-retry`);
+    meetingIds.push(retryMeetingId);
+    await finalizeAudio(ownerId, retryMeetingId);
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      const [jobId, leaseToken] = (await query(claimSql("claim_transcription_job"))).split(":");
+      assert.ok(jobId && leaseToken);
+      assert.equal(await query(`select public.fail_transcription_job('${jobId}', '${leaseToken}')`), attempt === 3 ? "failed" : "retry");
+    }
+    assert.equal(await query(`select status || ':' || error_code from public.meetings where id = '${retryMeetingId}'`), "failed:transcription_failed");
+    assert.equal(await query(`select attempts from public.jobs where meeting_id = '${retryMeetingId}' and kind = 'transcribe'`), "3");
+
+    const [summaryJobId, summaryToken] = (await query(claimSql("claim_summarization_job"))).split(":");
+    assert.ok(summaryJobId && summaryToken);
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      const token = attempt === 1 ? summaryToken : (await query(claimSql("claim_summarization_job"))).split(":")[1];
+      assert.ok(token);
+      assert.equal(await query(`select public.fail_summarization_job('${summaryJobId}', '${token}')`), attempt === 3 ? "failed" : "retry");
+    }
+
+    const retryAsOtherOwner = await query(`select pg_catalog.set_config('request.jwt.claim.sub', '${otherOwnerId}', false); select public.retry_meeting_summary('${concurrentMeetingId}')`);
+    assert.equal(retryAsOtherOwner.split("\n").at(-1), "f");
+    const retryAsOwner = await query(`select pg_catalog.set_config('request.jwt.claim.sub', '${ownerId}', false); select public.retry_meeting_summary('${concurrentMeetingId}')`);
+    assert.equal(retryAsOwner.split("\n").at(-1), "t");
+    assert.equal(await query(`select status || ':' || coalesce(error_code, '') from public.meetings where id = '${concurrentMeetingId}'`), "summarizing:");
+    assert.equal(await query(`select status || ':' || attempts from public.jobs where meeting_id = '${concurrentMeetingId}' and kind = 'summarize'`), "queued:0");
+  } finally {
+    if (meetingIds.length) await query(`delete from public.meetings where id in (${meetingIds.map((id) => `'${id}'`).join(",")})`);
+    await query(`delete from auth.users where id in ('${ownerId}', '${otherOwnerId}')`);
+  }
+});

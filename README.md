@@ -54,11 +54,11 @@ Sesi Auth disimpan dalam cookie melalui `@supabase/ssr`. Proxy Next.js menyegark
 
 Terapkan migrasi secara berurutan melalui SQL Editor Supabase: `supabase/migrations/20261009000000_meetings_and_jobs.sql`, `supabase/migrations/20261009120000_finalize_audio_upload.sql`, `supabase/migrations/20261009130000_transcription_worker.sql`, lalu `supabase/migrations/20261009140000_structured_meeting_notes.sql`. Migrasi pertama membuat tabel `meetings` dan `jobs`, constraint, RLS, dan bucket Storage `meeting-audio` yang private dengan batas 25 MB. Migrasi kedua menambahkan RPC untuk mengaitkan audio terverifikasi dan job transkripsi secara atomik. Migrasi ketiga menambahkan RPC worker untuk klaim ber-lease, percobaan ulang terbatas, dan penyimpanan hasil transkripsi secara atomik. Migrasi keempat mengantrekan draf notulen setelah transkrip tersimpan dan menambahkan klaim, penyimpanan, kegagalan, serta retry draf. Object audio memakai jalur `{user_id}/{meeting_id}/audio`; Storage policy memeriksa kepemilikan rapat.
 
-Di detail rapat, pilih/rekam dan dengarkan audio sebelum menekan “Unggah audio ke rapat”. File hingga 6 MB memakai signed upload biasa; file yang lebih besar memakai resumable TUS langsung ke Storage. Server memeriksa sesi dan kepemilikan saat menyiapkan unggahan, memeriksa batas ukuran dan format pada metadata serta signature konten setelah object ada, lalu menyimpan metadata dan job dalam satu RPC idempoten. Koneksi Supabase sungguhan dan unggahan belum diverifikasi tanpa kredensial proyek.
+Di detail rapat, pilih/rekam dan dengarkan audio sebelum menekan “Unggah audio ke rapat”. File hingga 6 MB memakai signed upload biasa; file yang lebih besar memakai resumable TUS langsung ke Storage. Server memeriksa sesi dan kepemilikan saat menyiapkan unggahan, memeriksa batas ukuran dan format pada metadata serta konten setelah object ada, termasuk menolak container MP4/WebM dengan trek video, lalu menyimpan metadata dan job dalam satu RPC idempoten. Koneksi Supabase sungguhan dan unggahan belum diverifikasi tanpa kredensial proyek.
 
 Setelah migrasi dan Auth disiapkan, masuk ke `/meetings` untuk membuat rapat, melihat daftar/detail, merekam atau mengunggah audio, maupun menghapus data rapat. Penghapusan saat ini menghapus baris rapat dan job melalui cascade; pembersihan object audio Storage akan ditambahkan pada B0.8. Integrasi database dan Storage sungguhan belum diverifikasi tanpa kredensial proyek.
 
-Jalankan worker di terminal terpisah setelah mengisi `.env.local` (lokal) atau menyediakan variabel lingkungan (deployment), dan menerapkan ketiga migrasi:
+Jalankan worker di terminal terpisah setelah mengisi `.env.local` (lokal) atau menyediakan variabel lingkungan (deployment), dan menerapkan keempat migrasi:
 
 ```bash
 npm run worker
@@ -73,6 +73,8 @@ npm run lint
 npm run typecheck
 npm test
 ```
+
+Tes RPC PostgreSQL dijalankan bersama `npm test` bila `MEETING_TEST_DATABASE_URL` diisi. Gunakan database PostgreSQL khusus yang kosong dan dapat membuat role; tes membuat skema Auth/Storage simulasi dan menerapkan migrasi YeziMimo. Tanpa variabel itu, tes integrasi dilewati.
 
 Validasi statis dapat berjalan tanpa kredensial layanan. Worker yang benar-benar terhubung ke Supabase dan OpenAI memerlukan kredensial serta migrasi B0.5 dan B0.6.
 

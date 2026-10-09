@@ -93,14 +93,14 @@ Migrasi `supabase/migrations/20261009140000_structured_meeting_notes.sql` membua
 
 - Client memakai Supabase publishable key dan sesi pengguna. Service role key serta OpenAI API key hanya ada di server/worker.
 - Tabel dan bucket memakai Row Level Security; bucket tidak publik. Server menerbitkan token unggah hanya setelah sesi dan kepemilikan rapat diperiksa. Unggahan sampai 6 MB memakai upload biasa, sedangkan file lebih besar memakai TUS langsung ke Storage.
-- Sebelum job dibuat, server mengunduh object hanya melalui akses pemilik, memeriksa ukuran aktual serta signature isi MP3/M4A/WAV/WebM, lalu memanggil RPC atomik. Jika browser terputus setelah object selesai diunggah, halaman detail mencoba menyelesaikan metadata/job saat dibuka lagi. Sesi TUS yang tidak selesai dikelola Storage dan kedaluwarsa sesuai retensi provider.
-- Server Actions memeriksa sesi terverifikasi dan kepemilikan sebelum mengubah data rapat. RLS menjadi batas otorisasi akhir; Route Handlers memeriksa sesi dan kepemilikan bila endpoint HTTP ditambahkan.
+- Sebelum job dibuat, server mengunduh object hanya melalui akses pemilik dan memeriksa ukuran aktual serta format konten. Pemeriksaan WAV memerlukan chunk audio `fmt `; MP4/WebM harus memiliki trek audio dan tidak boleh memiliki trek video. Setelah verifikasi server memanggil RPC atomik. Jika browser terputus setelah object selesai diunggah, halaman detail mencoba menyelesaikan metadata/job saat dibuka lagi. Sesi TUS yang tidak selesai dikelola Storage dan kedaluwarsa sesuai retensi provider.
+- Server Actions memeriksa sesi terverifikasi dan kepemilikan sebelum mengubah data rapat. Route Handlers unggah memeriksa sesi dan kepemilikan sebelum menerbitkan token, membaca atau membersihkan object, dan menyimpan metadata; RLS tetap menjadi batas otorisasi akhir.
 - Worker memakai kredensial service role server untuk membaca file privat dan memanggil RPC job. Ia memverifikasi jalur object cocok dengan pemilik dan rapat yang diklaim. Log berisi ID/status, bukan audio, transkrip, detail provider, atau kunci.
-- Hapus rapat membersihkan file Storage, jobs, dan hasil. UI mengingatkan pengguna agar memiliki persetujuan peserta sebelum merekam.
+- Hapus rapat membersihkan baris rapat, jobs, dan hasil melalui cascade. Object audio Storage belum dibersihkan pada MVP saat ini; pembersihannya dijadwalkan pada B0.8. UI mengingatkan pengguna agar memiliki persetujuan peserta sebelum merekam.
 
 ## Batas dan kegagalan
 
-- Maksimum audio MVP 25 MB. Format yang diterima: MP3, M4A, WAV, WebM; tipe MIME dan isi file diverifikasi pada server sebisa mungkin. Browser hanya merekam format yang didukung perangkatnya.
+- Maksimum audio MVP 25 MB. Format yang diterima: MP3, M4A, WAV, WebM; server memeriksa tipe MIME, signature, serta struktur trek audio container MP4/WebM. Browser hanya merekam format yang didukung perangkatnya.
 - File yang lebih besar ditolak dengan penjelasan. Tidak ada pemecahan otomatis di MVP.
 - Worker memakai klaim job atomik, lease, batas tiga percobaan, dan idempotensi agar restart tidak menggandakan atau menimpa transkrip.
 - Jika transkripsi gagal, status `failed` dan audio tetap tersedia untuk percobaan ulang. Pesan dan log tidak memuat isi respons provider atau data rapat.
@@ -109,7 +109,7 @@ Migrasi `supabase/migrations/20261009140000_structured_meeting_notes.sql` membua
 
 ## Konfigurasi
 
-Variabel yang direncanakan untuk implementasi; dokumentasikan nilai aktual di `.env.example` saat B0.0:
+Web dan worker memakai variabel berikut. Nilai kosong untuk kunci layanan di `.env.example` perlu diganti pada `.env.local` atau lingkungan deployment; model memiliki bawaan yang dapat dioverride:
 
 ```text
 NEXT_PUBLIC_SUPABASE_URL=
@@ -120,7 +120,7 @@ OPENAI_TRANSCRIPTION_MODEL=gpt-transcribe
 OPENAI_NOTES_MODEL=gpt-5.4-mini
 ```
 
-`OPENAI_NOTES_MODEL` dapat diganti saat implementasi dengan model teks lain yang mendukung Structured Outputs. Aplikasi harus menampilkan kesalahan konfigurasi yang jelas bila layanan dipakai tanpa kunci, tanpa membuat hasil palsu.
+`OPENAI_NOTES_MODEL` dapat diganti dengan model teks lain yang mendukung Structured Outputs. Server dan worker menampilkan kesalahan konfigurasi bila layanan dipakai tanpa kunci, tanpa membuat hasil palsu.
 
 ## Referensi teknis
 

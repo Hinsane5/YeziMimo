@@ -1,80 +1,48 @@
-import { NextResponse } from "next/server";
 import { getVerifiedUser } from "@/lib/auth";
-import { detectAudioContentType, MAX_AUDIO_FILE_SIZE } from "@/lib/audio/validation";
-import { isMeetingId } from "@/lib/meetings/validation";
+import { createAudioCompletionHandler } from "@/lib/audio/upload-routes";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-const BUCKET = "meeting-audio";
-type RouteContext = { params: Promise<{ meetingId: string }> };
-
-function jsonError(message: string, status: number) {
-  return NextResponse.json({ error: message }, { status });
-}
-
-export async function POST(_request: Request, { params }: RouteContext) {
-  const user = await getVerifiedUser();
-  if (!user) return jsonError("Sesi tidak berlaku. Masuk kembali untuk menyelesaikan unggahan.", 401);
-
-  const { meetingId } = await params;
-  if (!isMeetingId(meetingId)) return jsonError("Rapat tidak ditemukan.", 404);
-
-  try {
+const handler = createAudioCompletionHandler({
+  getVerifiedUser,
+  async getMeeting(userId, meetingId) {
     const supabase = await createSupabaseServerClient();
-    const { data: meeting, error: meetingError } = await supabase
+    const { data, error } = await supabase
       .from("meetings")
       .select("audio_path")
       .eq("id", meetingId)
-      .eq("owner_id", user.id)
+      .eq("owner_id", userId)
       .maybeSingle();
-
-    if (meetingError) return jsonError("Rapat belum dapat diperiksa.", 503);
-    if (!meeting) return jsonError("Rapat tidak ditemukan.", 404);
-
-    const path = `${user.id}/${meetingId}/audio`;
-    if (meeting.audio_path === path) return NextResponse.json({ status: "already_complete" });
-    if (meeting.audio_path) return jsonError("Audio lain sudah tersimpan untuk rapat ini.", 409);
-
-    const { data: file, error: downloadError } = await supabase.storage.from(BUCKET).download(path);
-    if (downloadError) {
-      const storageCode = "code" in downloadError ? String(downloadError.code) : "";
-      const isMissing = downloadError.status === 404 || downloadError.statusCode === "404" ||
-        storageCode === "NoSuchKey" || storageCode === "not_found";
-      return isMissing
-        ? jsonError("File unggahan belum tersedia.", 409)
-        : jsonError("File unggahan belum dapat diperiksa. Coba lagi.", 503);
-    }
-    if (!file) return jsonError("File unggahan belum dapat diperiksa. Coba lagi.", 503);
-    if (file.size <= 0 || file.size > MAX_AUDIO_FILE_SIZE) {
-      await supabase.storage.from(BUCKET).remove([path]);
-      return jsonError("Ukuran audio tidak valid. Batas maksimum 25 MB.", 400);
-    }
-
-    const header = new Uint8Array(await file.slice(0, Math.min(file.size, 8192)).arrayBuffer());
-    const contentType = detectAudioContentType(header);
-    if (!contentType || file.type.split(";")[0]?.trim().toLowerCase() !== contentType) {
-      await supabase.storage.from(BUCKET).remove([path]);
-      return jsonError("Isi file tidak cocok dengan format audio yang didukung.", 400);
-    }
-
-    const adminSupabase = createSupabaseServiceRoleClient();
-    const { data: result, error: finalizeError } = await adminSupabase.rpc("finalize_meeting_audio", {
-      p_owner_id: user.id,
+    return { meeting: data, error: Boolean(error) };
+  },
+  async downloadObject(path) {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.storage.from("meeting-audio").download(path);
+    if (!error) return { file: data, missing: false, error: false };
+    const storageError = error as typeof error & { code?: string; status?: number; statusCode?: string };
+    const missing = storageError.status === 404 || storageError.statusCode === "404" ||
+      storageError.code === "NoSuchKey" || storageError.code === "not_found";
+    return { file: null, missing, error: true };
+  },
+  async removeObject(path) {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.storage.from("meeting-audio").remove([path]);
+    return { error: Boolean(error) };
+  },
+  async finalizeAudio({ userId, meetingId, path, contentType, size }) {
+    const supabase = createSupabaseServiceRoleClient();
+    const { data, error } = await supabase.rpc("finalize_meeting_audio", {
+      p_owner_id: userId,
       p_meeting_id: meetingId,
       p_audio_path: path,
       p_audio_mime: contentType,
-      p_audio_size: file.size,
+      p_audio_size: size,
     });
-    if (finalizeError) {
-      if (finalizeError.message.includes("audio_already_attached")) {
-        return jsonError("Audio lain sudah tersimpan untuk rapat ini.", 409);
-      }
-      if (finalizeError.message.includes("meeting_not_found")) return jsonError("Rapat tidak ditemukan.", 404);
-      return jsonError("Audio belum dapat disimpan ke rapat. Coba lagi.", 503);
-    }
+    if (!error) return { result: typeof data === "string" ? data : null, error: null };
+    if (error.message.includes("audio_already_attached")) return { result: null, error: "audio_already_attached" };
+    if (error.message.includes("meeting_not_found")) return { result: null, error: "meeting_not_found" };
+    return { result: null, error: "unknown" };
+  },
+});
 
-    return NextResponse.json({ status: result === "existing" ? "already_complete" : "queued" });
-  } catch {
-    return jsonError("Audio belum dapat disimpan ke rapat. Coba lagi.", 503);
-  }
-}
+export const POST = handler;
