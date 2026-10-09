@@ -16,6 +16,8 @@ export type MeetingNotesDraft = {
   action_items: MeetingActionItem[];
 };
 
+export type EditableMeetingNotesDraft = MeetingNotesDraft;
+
 export const MEETING_NOTES_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,

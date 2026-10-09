@@ -41,6 +41,9 @@ test("meeting detail and delete queries require both the meeting id and owner id
 
     assert.ok(calls.some(([method, column, value]) => method === "eq" && column === "id" && value === "meeting-1"));
     assert.ok(calls.some(([method, column, value]) => method === "eq" && column === "owner_id" && value === "owner-1"));
+    if (operation === getMeetingForOwner) {
+      assert.ok(calls.some(([method, columns]) => method === "select" && String(columns).includes("notes_needs_regeneration")));
+    }
   }
 });
 

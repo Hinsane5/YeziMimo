@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeleteMeetingForm } from "@/app/meetings/DeleteMeetingForm";
 import { AudioCapturePanel } from "@/app/meetings/AudioCapturePanel";
+import { MeetingNotesEditor } from "@/app/meetings/MeetingNotesEditor";
+import { TranscriptEditor } from "@/app/meetings/TranscriptEditor";
 import { retryMeetingSummary } from "@/app/meetings/actions";
 import { requireVerifiedUser } from "@/lib/auth";
 import { getMeetingStatusLabel, getMeetingStatusMessage, isMeetingId } from "@/lib/meetings/validation";
@@ -36,6 +38,7 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
     raw_transcript: string | null;
     edited_transcript: string | null;
     notes_json: unknown;
+    notes_needs_regeneration: boolean;
     error_code: string | null;
     created_at: string;
   } | null = null;
@@ -104,45 +107,29 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
             <section className="detail-card" aria-labelledby="transcript-title">
               <p className="eyebrow"><span className="eyebrow-line" /> TRANSKRIP</p>
               <h2 id="transcript-title">Transkrip rapat</h2>
-              {meeting.edited_transcript || meeting.raw_transcript ? (
-                <>
-                  <p className="draft-label">Transkrip asli</p>
-                  <p className="transcript-text">{meeting.raw_transcript ?? "Belum ada transkrip asli."}</p>
-                  {meeting.edited_transcript ? <><p className="draft-label">Revisi pengguna</p><p className="transcript-text">{meeting.edited_transcript}</p></> : null}
-                </>
+              {meeting.raw_transcript !== null ? (
+                <TranscriptEditor
+                  meetingId={meeting.id}
+                  rawTranscript={meeting.raw_transcript}
+                  editedTranscript={meeting.edited_transcript}
+                />
               ) : <p>Transkrip akan muncul setelah audio diproses.</p>}
             </section>
             <section className="detail-card detail-card-wide" aria-labelledby="notes-title">
               <p className="eyebrow"><span className="eyebrow-line" /> NOTULEN</p>
               <h2 id="notes-title">Draf notulen</h2>
               {isMeetingNotesDraft(meeting.notes_json) ? (
-                <div className="meeting-notes-draft">
-                  <p className="draft-label">Draf — periksa sebelum digunakan</p>
-                  <h3>Ringkasan</h3>
-                  <p>{meeting.notes_json.summary}</p>
-                  <h3>Keputusan</h3>
-                  {meeting.notes_json.decisions.length ? (
-                    <ul className="meeting-notes-list">
-                      {meeting.notes_json.decisions.map((item) => (
-                        <li key={`${item.decision}:${item.evidence_text}`}>
-                          <p>{item.decision}</p>
-                          <blockquote><span className="evidence-label">Bukti transkrip</span>{item.evidence_text}</blockquote>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : <p>Belum ada keputusan yang teridentifikasi.</p>}
-                  <h3>Tindak lanjut</h3>
-                  {meeting.notes_json.action_items.length ? (
-                    <ul className="meeting-notes-list">
-                      {meeting.notes_json.action_items.map((item) => (
-                        <li key={`${item.task}:${item.evidence_text}`}>
-                          <p>{item.task}</p>
-                          <p className="meeting-notes-meta">Penanggung jawab: {item.owner || "Belum disebut"} · Tenggat: {item.due_date || "Belum disebut"}</p>
-                          <blockquote><span className="evidence-label">Bukti transkrip</span>{item.evidence_text}</blockquote>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : <p>Belum ada tindak lanjut yang teridentifikasi.</p>}
+                <div className="notes-editor-wrap">
+                  <MeetingNotesEditor
+                    meetingId={meeting.id}
+                    initialNotes={meeting.notes_json}
+                    needsRegeneration={meeting.notes_needs_regeneration}
+                  />
+                  <nav className="meeting-export-links" aria-label="Unduh notulen">
+                    <span>Unduh notulen:</span>
+                    <a href={`/api/meetings/${meeting.id}/export?format=markdown`}>Markdown</a>
+                    <a href={`/api/meetings/${meeting.id}/export?format=text`}>Teks UTF-8</a>
+                  </nav>
                 </div>
               ) : meeting.notes_json ? (
                 <p>Draf tersimpan, tetapi formatnya belum dapat ditampilkan. Periksa kembali hasil pemrosesan.</p>

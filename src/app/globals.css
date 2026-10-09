@@ -241,3 +241,36 @@ h1 { max-width: 600px; margin: 0; color: #183e38; font-family: Georgia, "Times N
 .evidence-label { color: #56735b; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .detail-card .meeting-notes-list .meeting-notes-meta { margin-top: 3px; color: #829087; font-size: 10px; }
 .summary-retry-button { margin-top: 12px; cursor: pointer; }
+
+.meeting-editor { display: grid; gap: 18px; }
+.meeting-editor .draft-label { margin: 18px 0 6px; color: #506c58; font-size: 10px; font-weight: 700; }
+.meeting-edit-form { display: grid; gap: 9px; }
+.meeting-edit-form > label,.editable-note-item label { color: #33463a; font-size: 11px; font-weight: 700; }
+.meeting-edit-form textarea,.meeting-edit-form input:not([type="hidden"]) { width: 100%; min-width: 0; padding: 11px 12px; border: 1px solid #dfe4dc; border-radius: 9px; outline: none; background: #fcfdfb; color: #304438; font: inherit; font-size: 12px; line-height: 1.65; resize: vertical; }
+.meeting-edit-form textarea:focus,.meeting-edit-form input:not([type="hidden"]):focus { border-color: #78977b; box-shadow: 0 0 0 3px rgba(91,137,99,.13); }
+.editor-help { margin: 0; color: #829087; font-size: 10px; line-height: 1.6; }
+.editor-save-button { justify-self: start; }
+.editor-save-button:disabled { cursor: wait; opacity: .65; }
+.editor-feedback { margin: 0; padding: 10px 12px; border-radius: 9px; font-size: 11px; line-height: 1.5; }
+.editor-feedback-success { background: #eef7ed; color: #356341; }
+.editor-feedback-error { background: #fff3ef; color: #8b3e2f; }
+.notes-editor-wrap { display: grid; gap: 19px; }
+.notes-edit-form { gap: 10px; }
+.editor-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.editor-section-heading h3 { margin: 0; color: #36543d; font-size: 13px; }
+.editable-note-item { display: grid; gap: 9px; min-width: 0; margin: 0; padding: 15px; border: 1px solid #e5e9e1; border-radius: 11px; }
+.editable-note-item legend { padding: 0 6px; color: #526a56; font-size: 10px; font-weight: 700; }
+.editable-note-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.editable-note-fields > div { display: grid; gap: 7px; }
+.remove-note-button { justify-self: start; padding: 5px 0; border: 0; background: transparent; color: #984636; cursor: pointer; font: inherit; font-size: 10px; font-weight: 700; }
+.remove-note-button:hover { text-decoration: underline; }
+.detail-card .draft-stale-notice { margin: 0; padding: 11px 12px; border: 1px solid #eee2bf; border-radius: 9px; background: #fffaf0; color: #7c663c; font-size: 11px; line-height: 1.6; }
+.meeting-export-links { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 15px; border-top: 1px solid #edf0eb; color: #7d897e; font-size: 10px; }
+.meeting-export-links a { color: #42724d; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.meeting-export-links a:hover { color: #274c32; }
+.meeting-edit-form button:focus-visible,.remove-note-button:focus-visible { outline: 3px solid rgba(91,137,99,.35); outline-offset: 2px; }
+
+@media (max-width: 620px) {
+  .editable-note-fields { grid-template-columns: 1fr; }
+  .editor-section-heading { align-items: flex-start; }
+}

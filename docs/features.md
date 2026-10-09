@@ -32,7 +32,7 @@ Dokumen ini menjelaskan perilaku MVP. ID F mengacu ke [PRD](prd.md); ID B mengac
 
 - Tampilkan teks hasil transkripsi dalam bahasa rekaman; MVP memprioritaskan Bahasa Indonesia.
 - Pengguna dapat mengedit dan menyimpan teks. Simpan nilai mentah hasil provider terpisah dari revisi pengguna agar perbandingan tetap mungkin.
-- Jika transkrip diedit setelah notulen dibuat, tampilkan bahwa draf notulen perlu dibuat ulang; jangan otomatis menimpa edit notulen.
+- Jika transkrip diedit setelah notulen dibuat, simpan penanda bahwa draf perlu dibuat ulang; tampilkan peringatan dan jangan otomatis menimpa notulen atau suntingan pengguna.
 
 ## F06 — Draf notulen
 
@@ -43,9 +43,10 @@ Dokumen ini menjelaskan perilaku MVP. ID F mengacu ke [PRD](prd.md); ID B mengac
 
 ## F07 — Edit dan unduh
 
-- Pengguna bisa mengubah ringkasan, keputusan, tugas, penanggung jawab, dan tenggat.
+- Pengguna bisa mengubah ringkasan, keputusan, bukti transkrip, tugas, penanggung jawab, dan tenggat; keputusan atau tindak lanjut dapat ditambah atau dihapus.
 - Perubahan tetap tersimpan setelah refresh.
-- Unduh notulen sebagai Markdown atau teks UTF-8 dengan judul, tanggal, ringkasan, keputusan, dan tindak lanjut.
+- Simpan revisi melalui jalur server yang memeriksa sesi dan kepemilikan rapat.
+- Unduh notulen milik sendiri sebagai Markdown atau teks UTF-8 dengan judul, tanggal, ringkasan, keputusan, bukti, dan tindak lanjut.
 
 ## F08 — Penanganan masalah
 

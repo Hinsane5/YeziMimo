@@ -11,11 +11,11 @@ Jalankan setelah plan `02-audio-and-ai.md` selesai dan tergabung. Plan ini menye
 
 ### Task 1: B0.7 — Edit transkrip dan notulen
 
-- [ ] Sediakan editor untuk transkrip dan field notulen; simpan revisi dengan pemeriksaan kepemilikan.
-- [ ] Pertahankan `raw_transcript` terpisah dari `edited_transcript`.
-- [ ] Jika transkrip berubah setelah notulen dibuat, tandai draf perlu dibuat ulang dan jangan menimpa edit notulen secara otomatis.
-- [ ] Buat ekspor Markdown dan teks UTF-8 dengan judul, tanggal, ringkasan, keputusan, serta tindak lanjut.
-- [ ] Pastikan tampilan setelah refresh menggunakan data yang telah disimpan.
+- [x] Sediakan editor untuk transkrip dan field notulen; simpan revisi dengan pemeriksaan kepemilikan.
+- [x] Pertahankan `raw_transcript` terpisah dari `edited_transcript`.
+- [x] Jika transkrip berubah setelah notulen dibuat, tandai draf perlu dibuat ulang dan jangan menimpa edit notulen secara otomatis.
+- [x] Buat ekspor Markdown dan teks UTF-8 dengan judul, tanggal, ringkasan, keputusan, serta tindak lanjut.
+- [x] Pastikan tampilan setelah refresh menggunakan data yang telah disimpan.
 
 ### Task 2: B0.8 — Retry dan penghapusan lengkap
 

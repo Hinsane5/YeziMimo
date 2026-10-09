@@ -1,10 +1,13 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { requireVerifiedUser } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isMeetingId, validateCreateMeetingInput } from "@/lib/meetings/validation";
 import { createMeetingForOwner, deleteMeetingForOwner } from "@/lib/meetings/queries";
+import { parseEditableMeetingNotes, validateEditedTranscript } from "@/lib/meetings/editing";
+import type { MeetingEditActionState } from "@/lib/meetings/action-state";
 
 function readTextField(formData: FormData, name: string) {
   const value = formData.get(name);
@@ -97,4 +100,61 @@ export async function retryMeetingSummary(formData: FormData) {
   }
 
   redirect(`/meetings/${meetingId}`);
+}
+
+export async function saveMeetingEdits(_previousState: MeetingEditActionState, formData: FormData): Promise<MeetingEditActionState> {
+  await requireVerifiedUser();
+  const meetingId = readTextField(formData, "meetingId");
+  const editType = readTextField(formData, "editType");
+
+  if (!isMeetingId(meetingId)) {
+    return { ok: false, message: "Rapat tidak ditemukan. Muat ulang halaman sebelum menyimpan." };
+  }
+
+  const transcriptEdit = editType === "transcript";
+  const notesEdit = editType === "notes";
+  if (!transcriptEdit && !notesEdit) {
+    return { ok: false, message: "Perubahan belum dapat disimpan. Muat ulang halaman dan coba lagi." };
+  }
+
+  let editedTranscript: string | null = null;
+  let notesJson: object | null = null;
+
+  if (transcriptEdit) {
+    editedTranscript = readTextField(formData, "editedTranscript");
+    if (!validateEditedTranscript(editedTranscript)) {
+      return { ok: false, message: "Transkrip terlalu panjang untuk disimpan." };
+    }
+  } else {
+    const parsedNotes = parseEditableMeetingNotes(readTextField(formData, "notesJson"));
+    if (!parsedNotes.ok) {
+      return {
+        ok: false,
+        message: parsedNotes.reason === "too_large"
+          ? "Sebagian isi notulen terlalu panjang untuk disimpan."
+          : "Lengkapi ringkasan dan bukti transkrip pada setiap keputusan atau tindak lanjut.",
+      };
+    }
+    notesJson = parsedNotes.value;
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("save_meeting_edits", {
+      p_meeting_id: meetingId,
+      p_update_transcript: transcriptEdit,
+      p_edited_transcript: editedTranscript,
+      p_update_notes: notesEdit,
+      p_notes_json: notesJson,
+    });
+
+    if (error || data !== true) {
+      return { ok: false, message: "Perubahan belum tersimpan. Periksa akses dan koneksi, lalu coba lagi." };
+    }
+
+    revalidatePath(`/meetings/${meetingId}`);
+    return { ok: true, message: "Perubahan tersimpan." };
+  } catch {
+    return { ok: false, message: "Perubahan belum tersimpan. Periksa koneksi dan coba lagi." };
+  }
 }

@@ -8,6 +8,7 @@ const transcriptionWorkerMigration = readFileSync("supabase/migrations/202610091
 const meetingNotesMigration = readFileSync("supabase/migrations/20261009140000_structured_meeting_notes.sql", "utf8");
 const shutdownReleaseMigration = readFileSync("supabase/migrations/20261009150000_release_jobs_on_worker_shutdown.sql", "utf8");
 const jobEnqueueRestrictionMigration = readFileSync("supabase/migrations/20261009160000_restrict_client_job_enqueue.sql", "utf8");
+const meetingEditsMigration = readFileSync("supabase/migrations/20261009170000_meeting_edits_and_export.sql", "utf8");
 
 function getPolicySql(name: string) {
   const start = migration.indexOf(`create policy "${name}"`);
@@ -127,4 +128,16 @@ test("worker shutdown releases only its active lease without consuming a retry",
   assert.match(shutdownReleaseMigration, /set status = case when v_kind = 'transcribe' then 'queued' else 'summarizing' end/i);
   assert.match(shutdownReleaseMigration, /revoke all on function public\.release_processing_job[\s\S]*from public, anon, authenticated/i);
   assert.match(shutdownReleaseMigration, /grant execute on function public\.release_processing_job[\s\S]*to service_role/i);
+});
+
+test("meeting edit RPC checks ownership and tracks stale drafts without rewriting the raw transcript", () => {
+  assert.match(meetingEditsMigration, /add column if not exists notes_needs_regeneration boolean not null default false/i);
+  assert.match(meetingEditsMigration, /create or replace function public\.save_meeting_edits/i);
+  assert.match(meetingEditsMigration, /security definer[\s\S]*set search_path = ''/i);
+  assert.match(meetingEditsMigration, /where m\.id = p_meeting_id\s+and m\.owner_id = \(select auth\.uid\(\)\)/i);
+  assert.match(meetingEditsMigration, /notes_needs_regeneration = m\.notes_needs_regeneration or/i);
+  assert.match(meetingEditsMigration, /create trigger meetings_mark_notes_stale\s+before update of notes_json/i);
+  assert.doesNotMatch(meetingEditsMigration, /set raw_transcript\s*=/i);
+  assert.match(meetingEditsMigration, /revoke all on function public\.save_meeting_edits[\s\S]*from public, anon/i);
+  assert.match(meetingEditsMigration, /grant execute on function public\.save_meeting_edits[\s\S]*to authenticated/i);
 });

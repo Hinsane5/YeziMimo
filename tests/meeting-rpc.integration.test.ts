@@ -14,6 +14,7 @@ const migrationFiles = [
   "20261009140000_structured_meeting_notes.sql",
   "20261009150000_release_jobs_on_worker_shutdown.sql",
   "20261009160000_restrict_client_job_enqueue.sql",
+  "20261009170000_meeting_edits_and_export.sql",
 ];
 
 const bootstrapSql = `
@@ -169,6 +170,42 @@ test("PostgreSQL job RPCs enforce idempotency, exclusive claims, leases, retries
     assert.equal(await query(`select status from public.meetings where id = '${releaseMeetingId}'`), "summarizing");
   } finally {
     if (meetingIds.length) await query(`delete from public.meetings where id in (${meetingIds.map((id) => `'${id}'`).join(",")})`);
+    await query(`delete from auth.users where id in ('${ownerId}', '${otherOwnerId}')`);
+  }
+});
+
+test("meeting edits preserve raw transcripts, keep user notes, and require the meeting owner", {
+  skip: !databaseUrl ? "Set MEETING_TEST_DATABASE_URL to a disposable PostgreSQL database." : false,
+}, async () => {
+  await runMigrations();
+  const ownerId = randomUUID();
+  const otherOwnerId = randomUUID();
+  await query(`insert into auth.users (id) values ('${ownerId}'), ('${otherOwnerId}')`);
+
+  const editedMeetingId = await insertMeeting(ownerId, `rpc-edit-${randomUUID()}`);
+  const earlyTranscriptEditId = await insertMeeting(ownerId, `rpc-edit-before-summary-${randomUUID()}`);
+  try {
+    const draft = `'{"summary":"Ringkasan awal","decisions":[],"action_items":[]}'::jsonb`;
+    await query(`update public.meetings set raw_transcript = 'Transkrip asli', notes_json = ${draft} where id = '${editedMeetingId}'`);
+    const saveNotes = await query(`select pg_catalog.set_config('request.jwt.claim.sub', '${ownerId}', false); select public.save_meeting_edits(
+      '${editedMeetingId}', false, null, true,
+      '{"summary":"Ringkasan yang diedit","decisions":[],"action_items":[]}'::jsonb
+    )`);
+    assert.equal(saveNotes.split("\n").at(-1), "t");
+
+    const foreignSave = await query(`select pg_catalog.set_config('request.jwt.claim.sub', '${otherOwnerId}', false); select public.save_meeting_edits('${editedMeetingId}', true, 'Percobaan akses', false, null)`);
+    assert.equal(foreignSave.split("\n").at(-1), "f");
+    const saveTranscript = await query(`select pg_catalog.set_config('request.jwt.claim.sub', '${ownerId}', false); select public.save_meeting_edits('${editedMeetingId}', true, 'Transkrip revisi', false, null)`);
+    assert.equal(saveTranscript.split("\n").at(-1), "t");
+    assert.equal(await query(`select raw_transcript || ':' || edited_transcript || ':' || (notes_json->>'summary') || ':' || notes_needs_regeneration::text from public.meetings where id = '${editedMeetingId}'`), "Transkrip asli:Transkrip revisi:Ringkasan yang diedit:true");
+
+    await query(`update public.meetings set raw_transcript = 'Transkrip asli', edited_transcript = 'Transkrip revisi' where id = '${earlyTranscriptEditId}'`);
+    await query(`update public.meetings set notes_json = ${draft} where id = '${earlyTranscriptEditId}'`);
+    assert.equal(await query(`select notes_needs_regeneration from public.meetings where id = '${earlyTranscriptEditId}'`), "t");
+    assert.equal(await query("select has_function_privilege('anon', 'public.save_meeting_edits(uuid,boolean,text,boolean,jsonb)', 'EXECUTE')"), "f");
+    assert.equal(await query("select has_function_privilege('authenticated', 'public.save_meeting_edits(uuid,boolean,text,boolean,jsonb)', 'EXECUTE')"), "t");
+  } finally {
+    await query(`delete from public.meetings where id in ('${editedMeetingId}', '${earlyTranscriptEditId}')`);
     await query(`delete from auth.users where id in ('${ownerId}', '${otherOwnerId}')`);
   }
 });
