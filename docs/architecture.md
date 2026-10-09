@@ -31,8 +31,10 @@ sequenceDiagram
     participant Worker as Node worker
     participant AI as OpenAI API
     User->>Web: Rekam atau pilih audio
-    Web->>Store: Unggah ke bucket private
-    Web->>DB: Simpan metadata rapat dan job queued
+    Web->>Web: Server memeriksa sesi, pemilik, format, dan ukuran
+    Web->>Store: Unggah langsung ke bucket private dengan token terbatas
+    Web->>Web: Server membaca dan memeriksa isi object
+    Web->>DB: RPC atomik menyimpan metadata audio dan job queued
     Worker->>DB: Klaim job secara atomik
     Worker->>Store: Baca audio privat
     Worker->>AI: Minta transkrip
@@ -55,6 +57,7 @@ sequenceDiagram
 | Akun/data/file | Supabase Auth + PostgreSQL + private Storage | Satu layanan untuk akun, data, dan audio; RLS membatasi akses per pemilik. |
 | Transkripsi | OpenAI File Transcription API, model `gpt-transcribe` | Memproses rekaman lengkap dalam bahasa aslinya. Batas unggahan API 25 MB. |
 | Notulen | OpenAI Responses API + Structured Outputs, model `gpt-5.4-mini` | Menghasilkan struktur JSON yang konsisten untuk ringkasan, keputusan, dan tindak lanjut. |
+| Unggah audio | Supabase signed upload URL; TUS (`tus-js-client`) untuk file >6 MB | File besar dapat dilanjutkan dan tidak melewati server Next.js; otorisasi object tetap diperiksa Storage. |
 | Pekerjaan lama | Node.js worker + tabel jobs di PostgreSQL | Pemrosesan AI tidak menahan request web; status dan percobaan ulang tersimpan. |
 
 Model transkripsi atau teks dapat diganti lewat konfigurasi server tanpa mengubah UI. Label pembicara, jika nanti diperlukan, memakai model transkripsi khusus yang menyediakan diarization.
@@ -66,14 +69,17 @@ Model transkripsi atau teks dapat diganti lewat konfigurasi server tanpa menguba
 | `meetings` | `id`, `owner_id`, `title`, `meeting_date`, `status`, `audio_path`, `audio_mime`, `audio_size`, `raw_transcript`, `edited_transcript`, `notes_json`, `error_code`, `created_at`, `updated_at` | Status: `queued`, `transcribing`, `summarizing`, `ready`, `failed`; pemilik hanya mengakses barisnya. Audio dibatasi 25 MB. |
 | `jobs` | `id`, `meeting_id`, `kind`, `status`, `attempts`, `lease_until`, `last_error`, `created_at`, `updated_at` | Jenis awal: `transcribe`, `summarize`; status: `queued`, `processing`, `completed`, `failed`. Satu job aktif per jenis pekerjaan dan rapat. |
 
-Migrasi awal ada di `supabase/migrations/20261009000000_meetings_and_jobs.sql`. Migrasi mengaktifkan RLS untuk kedua tabel dan membuat bucket private `meeting-audio` (maksimum 25 MB). Jalur object adalah `{owner_id}/{meeting_id}/{filename}`. Policy Storage mensyaratkan segmen pertama sama dengan pengguna terautentikasi dan rapat di segmen kedua dimiliki pengguna itu. Pemilik dapat membuat rapat dengan `owner_id`, judul, dan tanggal; kolom judul/tanggal dapat diubah oleh pemilik. Kolom status, audio, transkrip, notulen, dan error tidak dapat ditulis langsung oleh pengguna. Pengguna dapat membaca job milik sendiri dan membuat job antrean hanya untuk rapatnya yang sudah memiliki audio/transkrip; worker menggunakan service role untuk mengubah status job. Penghapusan rapat menghapus baris job melalui foreign key; penghapusan object audio ditambahkan pada B0.8.
+Migrasi `supabase/migrations/20261009000000_meetings_and_jobs.sql` mengaktifkan RLS untuk tabel dan bucket private `meeting-audio` (maksimum 25 MB). Jalur object audio B0.4 adalah `{owner_id}/{meeting_id}/audio`. Policy Storage mensyaratkan segmen pertama sama dengan pengguna terautentikasi dan rapat pada segmen kedua dimiliki pengguna itu. Pemilik dapat membuat rapat dengan `owner_id`, judul, dan tanggal; kolom judul/tanggal dapat diubah oleh pemilik. Kolom status, audio, transkrip, notulen, dan error tidak dapat ditulis langsung oleh pengguna. Pengguna dapat membaca job milik sendiri dan membuat job antrean hanya untuk rapatnya yang sudah memiliki audio/transkrip; worker menggunakan service role untuk mengubah status job. Migrasi `20261009120000_finalize_audio_upload.sql` menambahkan RPC `finalize_meeting_audio`, yang mengunci baris rapat dan mengaitkan metadata serta satu job transkripsi dalam transaksi yang sama; pemanggilan ulang untuk object yang sama tidak membuat job kedua. Penghapusan object audio ditambahkan pada B0.8.
+
+RPC `finalize_meeting_audio` hanya dapat dipanggil dengan service role server, sehingga klien tidak dapat melewati pemeriksaan sesi, kepemilikan, ukuran, dan signature audio yang dilakukan route handler.
 
 `notes_json` berisi `summary`, `decisions[]`, dan `action_items[]`. Setiap keputusan/tugas memuat `evidence_text`; tugas juga memuat `owner` dan `due_date` yang boleh kosong. Skema lengkap ditetapkan saat B0.6. Simpan `raw_transcript` tanpa perubahan, dan gunakan `edited_transcript` untuk revisi pengguna. Perubahan transkrip menandai draf notulen sebagai perlu dibuat ulang.
 
 ## Keamanan dan privasi
 
 - Client memakai Supabase publishable key dan sesi pengguna. Service role key serta OpenAI API key hanya ada di server/worker.
-- Tabel dan bucket memakai Row Level Security; jalur file mengikuti `owner_id/meeting_id/...` dan bucket tidak publik.
+- Tabel dan bucket memakai Row Level Security; bucket tidak publik. Server menerbitkan token unggah hanya setelah sesi dan kepemilikan rapat diperiksa. Unggahan sampai 6 MB memakai upload biasa, sedangkan file lebih besar memakai TUS langsung ke Storage.
+- Sebelum job dibuat, server mengunduh object hanya melalui akses pemilik, memeriksa ukuran aktual serta signature isi MP3/M4A/WAV/WebM, lalu memanggil RPC atomik. Jika browser terputus setelah object selesai diunggah, halaman detail mencoba menyelesaikan metadata/job saat dibuka lagi. Sesi TUS yang tidak selesai dikelola Storage dan kedaluwarsa sesuai retensi provider.
 - Server Actions memeriksa sesi terverifikasi dan kepemilikan sebelum mengubah data rapat. RLS menjadi batas otorisasi akhir; Route Handlers memeriksa sesi dan kepemilikan bila endpoint HTTP ditambahkan.
 - Worker memakai kredensial server untuk membaca file dan memperbarui job. Log berisi ID/status, bukan audio, transkrip, atau kunci.
 - Hapus rapat membersihkan file Storage, jobs, dan hasil. UI mengingatkan pengguna agar memiliki persetujuan peserta sebelum merekam.

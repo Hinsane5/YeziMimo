@@ -86,11 +86,11 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
               <p className="eyebrow"><span className="eyebrow-line" /> REKAMAN</p>
               <h2 id="audio-title">Audio rapat</h2>
               {meeting.audio_path ? (
-                <p>File audio tersimpan secara privat{meeting.audio_size ? ` · ${(meeting.audio_size / (1024 * 1024)).toFixed(1)} MB` : ""}. Pemutaran audio akan tersedia setelah alur unggah selesai disiapkan.</p>
+                <p>File audio tersimpan secara privat dan menunggu pemrosesan{meeting.audio_size ? ` · ${(meeting.audio_size / (1024 * 1024)).toFixed(1)} MB` : ""}.</p>
               ) : (
                 <>
                   <p className="audio-card-intro">Rekam percakapan melalui mikrofon atau pilih file untuk ditinjau sebelum diunggah.</p>
-                  <AudioCapturePanel />
+                  <AudioCapturePanel meetingId={meeting.id} />
                 </>
               )}
             </section>

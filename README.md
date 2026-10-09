@@ -2,7 +2,7 @@
 
 YeziMimo adalah aplikasi web untuk mengubah rekaman rapat menjadi transkrip dan draf notulen berbahasa Indonesia. Rapat berlangsung di luar aplikasi, baik tatap muka maupun melalui layanan lain. Pengguna merekam dengan mikrofon browser atau mengunggah hasil rekaman, lalu memeriksa dan mengedit hasilnya.
 
-**Status:** fondasi aplikasi B0.0, autentikasi B0.1, skema dan pengelolaan rapat B0.2, serta rekam/pilih audio dan pratinjau lokal B0.3 tersedia. Unggah privat dan pemrosesan audio menyusul pada B0.4–B0.6.
+**Status:** fondasi aplikasi B0.0, autentikasi B0.1, skema dan pengelolaan rapat B0.2, rekam/pilih audio B0.3, dan unggah privat B0.4 tersedia. Worker dan pemrosesan AI menyusul pada B0.5–B0.6.
 
 ## Dokumen proyek
 
@@ -36,24 +36,27 @@ npm run dev
 
 Buka `http://localhost:3000`. Halaman awal menunjukkan apakah variabel Supabase dan worker sudah diisi. Pemeriksaan ini hanya memeriksa keberadaan variabel, bukan menghubungi layanan. Buka Authentication → Users di dashboard Supabase untuk membuat akun, lalu masuk melalui `/login`. Jika Supabase belum disiapkan, halaman masuk menampilkan variabel yang perlu diisi. File `.env.local` diabaikan Git. Kunci service role dan OpenAI hanya boleh digunakan di server/worker; autentikasi web hanya memakai publishable key. Model dapat memakai nilai bawaan pada `.env.example`.
 
-Untuk tahap aplikasi sekarang, isi dua nilai Supabase ini di `.env.local`:
+Untuk autentikasi dan unggah audio, isi nilai Supabase berikut di `.env.local`:
 
 ```dotenv
 NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+SUPABASE_SERVICE_ROLE_KEY=
 ```
 
 Ambil URL dan publishable key dari halaman API proyek Supabase. Ganti contoh di atas dengan nilai proyekmu. Jangan bagikan `SUPABASE_SERVICE_ROLE_KEY` atau `OPENAI_API_KEY`.
 
-`SUPABASE_SERVICE_ROLE_KEY` dan `OPENAI_API_KEY` baru diperlukan saat worker dibuat di B0.5. Simpan keduanya hanya di `.env.local` untuk penggunaan server/worker; jangan beri awalan `NEXT_PUBLIC_`. Nama model sudah memiliki nilai bawaan di `.env.example`, jadi tidak perlu diubah.
+`SUPABASE_SERVICE_ROLE_KEY` diperlukan server untuk menautkan unggahan terverifikasi ke rapat secara atomik di B0.4. `OPENAI_API_KEY` diperlukan saat worker dibuat di B0.5. Simpan keduanya hanya di `.env.local` untuk penggunaan server/worker; jangan beri awalan `NEXT_PUBLIC_`. Nama model sudah memiliki nilai bawaan di `.env.example`, jadi tidak perlu diubah.
 
 Sesi Auth disimpan dalam cookie melalui `@supabase/ssr`. Proxy Next.js menyegarkan sesi, sedangkan layout halaman rapat memverifikasi klaim pengguna di server sebelum menampilkan konten privat. Koneksi Supabase sungguhan memerlukan proyek dan kredensial pengembang.
 
 ### Menyiapkan skema Supabase
 
-Terapkan migrasi `supabase/migrations/20261009000000_meetings_and_jobs.sql` ke proyek Supabase, misalnya dengan membuka SQL Editor di dashboard, menyalin isi file, lalu menjalankannya. Migrasi membuat tabel `meetings` dan `jobs`, indeks, constraint, trigger waktu perubahan, RLS, serta bucket Storage `meeting-audio` yang private dengan batas 25 MB. Jalur file memakai format `{user_id}/{meeting_id}/{nama-file}`; policy memeriksa bahwa pengguna memiliki rapat pada segmen jalur tersebut. Pengguna biasa dapat membaca job milik sendiri dan menambahkan job antrean untuk rapatnya; hanya worker/server yang dapat mengubah status job.
+Terapkan kedua migrasi berurutan melalui SQL Editor Supabase: `supabase/migrations/20261009000000_meetings_and_jobs.sql`, lalu `supabase/migrations/20261009120000_finalize_audio_upload.sql`. Migrasi pertama membuat tabel `meetings` dan `jobs`, constraint, RLS, dan bucket Storage `meeting-audio` yang private dengan batas 25 MB. Migrasi kedua menambahkan RPC untuk mengaitkan audio terverifikasi dan job transkripsi secara atomik. Object audio memakai jalur `{user_id}/{meeting_id}/audio`; Storage policy memeriksa kepemilikan rapat.
 
-Setelah migrasi dan Auth disiapkan, masuk ke `/meetings` untuk membuat rapat, melihat daftar/detail, atau menghapus data rapat. Penghapusan saat ini menghapus baris rapat dan job melalui cascade; pembersihan objek audio Storage akan ditambahkan pada B0.8. Integrasi database dan Storage sungguhan belum diverifikasi tanpa kredensial proyek.
+Di detail rapat, pilih/rekam dan dengarkan audio sebelum menekan “Unggah audio ke rapat”. File hingga 6 MB memakai signed upload biasa; file yang lebih besar memakai resumable TUS langsung ke Storage. Server memeriksa sesi dan kepemilikan saat menyiapkan unggahan, memeriksa batas ukuran dan format pada metadata serta signature konten setelah object ada, lalu menyimpan metadata dan job dalam satu RPC idempoten. Koneksi Supabase sungguhan dan unggahan belum diverifikasi tanpa kredensial proyek.
+
+Setelah migrasi dan Auth disiapkan, masuk ke `/meetings` untuk membuat rapat, melihat daftar/detail, merekam atau mengunggah audio, maupun menghapus data rapat. Penghapusan saat ini menghapus baris rapat dan job melalui cascade; pembersihan object audio Storage akan ditambahkan pada B0.8. Integrasi database dan Storage sungguhan belum diverifikasi tanpa kredensial proyek.
 
 Perintah proyek:
 
@@ -68,7 +71,7 @@ Validasi dapat berjalan tanpa kredensial layanan. `npm run worker` saat ini hany
 ## Alur pengguna MVP
 
 1. Masuk ke akun dan buat rapat dengan judul serta tanggal.
-2. Rekam melalui mikrofon browser atau pilih file MP3/M4A/WAV/WebM hingga 25 MB. Dengarkan pratinjau lokal sebelum unggah; penyimpanan audio privat akan tersedia setelah B0.4.
+2. Rekam melalui mikrofon browser atau pilih file MP3/M4A/WAV/WebM hingga 25 MB. Dengarkan pratinjau lokal sebelum mengunggah ke Storage privat.
 3. Tunggu pemrosesan; aplikasi menampilkan status dan alasan jika gagal.
 4. Periksa serta edit transkrip, ringkasan, keputusan, dan tindak lanjut.
 5. Simpan atau unduh notulen sebagai teks/Markdown.

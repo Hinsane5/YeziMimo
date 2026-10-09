@@ -1,6 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { Upload } from "tus-js-client";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   formatAudioDuration,
   getAudioExtensionForMimeType,
@@ -11,8 +14,18 @@ import {
 } from "@/lib/audio/validation";
 
 type CaptureState = "idle" | "requesting" | "recording" | "stopping";
+type UploadTicket = {
+  bucket: string;
+  path: string;
+  token: string;
+  contentType: string;
+  resumableEndpoint: string;
+};
 
-export function AudioCapturePanel() {
+const RESUMABLE_UPLOAD_THRESHOLD = 6 * 1024 * 1024;
+
+export function AudioCapturePanel({ meetingId }: { meetingId: string }) {
+  const router = useRouter();
   const [captureState, setCaptureState] = useState<CaptureState>("idle");
   const [permissionGranted, setPermissionGranted] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -20,6 +33,9 @@ export function AudioCapturePanel() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [needsFinalize, setNeedsFinalize] = useState(false);
   const mountedRef = useRef(true);
   const recorderFailedRef = useRef(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -28,6 +44,40 @@ export function AudioCapturePanel() {
   const startTimeRef = useRef<number | null>(null);
   const durationTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const exceededLimitRef = useRef(false);
+
+  async function finalizeUploadedAudio() {
+    const response = await fetch(`/api/meetings/${meetingId}/audio/complete`, { method: "POST" });
+    const result = await response.json().catch(() => ({})) as { error?: string; status?: string };
+    if (!response.ok) {
+      const error = new Error(result.error ?? "Audio belum dapat disimpan ke rapat.") as Error & { status?: number };
+      error.status = response.status;
+      throw error;
+    }
+    setNeedsFinalize(false);
+    setUploadProgress(100);
+    setNoticeMessage("Audio tersimpan secara privat dan masuk antrean pemrosesan.");
+    router.refresh();
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/meetings/${meetingId}/audio/complete`, { method: "POST" })
+      .then(async (response) => {
+        if (cancelled) return;
+        if (response.ok) {
+          router.refresh();
+          return;
+        }
+        if (response.status >= 500) {
+          setNeedsFinalize(true);
+          setNoticeMessage("Unggahan sebelumnya perlu diselesaikan. Coba muat ulang atau tekan tombol penyelesaian.");
+        }
+      })
+      .catch(() => {
+        // A new upload can still proceed while offline recovery is unavailable.
+      });
+    return () => { cancelled = true; };
+  }, [meetingId, router]);
 
   useEffect(() => {
     if (!previewUrl) return;
@@ -183,6 +233,103 @@ export function AudioCapturePanel() {
     recorder.stop();
   }
 
+  function uploadResumable(file: File, ticket: UploadTicket) {
+    return new Promise<void>((resolve, reject) => {
+      const upload = new Upload(file, {
+        endpoint: ticket.resumableEndpoint,
+        retryDelays: [0, 3000, 5000, 10000, 20000],
+        headers: {
+          "x-signature": ticket.token,
+          apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "",
+          "x-upsert": "false",
+        },
+        uploadDataDuringCreation: true,
+        removeFingerprintOnSuccess: true,
+        chunkSize: RESUMABLE_UPLOAD_THRESHOLD,
+        metadata: {
+          bucketName: ticket.bucket,
+          objectName: ticket.path,
+          contentType: ticket.contentType,
+          cacheControl: "3600",
+        },
+        onError: reject,
+        onProgress: (bytesUploaded, bytesTotal) => {
+          setUploadProgress(Math.floor((bytesUploaded / bytesTotal) * 100));
+        },
+        onSuccess: () => resolve(),
+      });
+
+      void upload.findPreviousUploads().then((previousUploads) => {
+        if (previousUploads.length > 0) upload.resumeFromPreviousUpload(previousUploads[0]);
+        upload.start();
+      }).catch(reject);
+    });
+  }
+
+  async function uploadSelectedAudio() {
+    if (!selectedFile || isUploading) return;
+    const validation = validateAudioFile(selectedFile);
+    if (!validation.ok) {
+      setErrorMessage(validation.message);
+      return;
+    }
+
+    setIsUploading(true);
+    setErrorMessage(null);
+    setNoticeMessage(null);
+    setUploadProgress(selectedFile.size > RESUMABLE_UPLOAD_THRESHOLD ? 0 : null);
+    let objectUploaded = false;
+
+    try {
+      const ticketResponse = await fetch(`/api/meetings/${meetingId}/audio/upload`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: selectedFile.name, type: selectedFile.type, size: selectedFile.size }),
+      });
+      const ticketBody = await ticketResponse.json().catch(() => ({})) as UploadTicket & { error?: string };
+      if (!ticketResponse.ok) throw new Error(ticketBody.error ?? "Unggahan belum dapat dimulai.");
+      const ticket = ticketBody;
+
+      if (selectedFile.size > RESUMABLE_UPLOAD_THRESHOLD) {
+        await uploadResumable(selectedFile, ticket);
+      } else {
+        const supabase = createSupabaseBrowserClient();
+        const { error } = await supabase.storage.from(ticket.bucket).uploadToSignedUrl(
+          ticket.path,
+          ticket.token,
+          selectedFile,
+          { contentType: ticket.contentType, cacheControl: "3600" },
+        );
+        if (error) throw error;
+      }
+
+      objectUploaded = true;
+      setNeedsFinalize(true);
+      await finalizeUploadedAudio();
+    } catch (error) {
+      if (!objectUploaded) {
+        try {
+          await finalizeUploadedAudio();
+          return;
+        } catch (finalizeError) {
+          const status = (finalizeError as Error & { status?: number }).status;
+          if (status === 400 || status === 409) {
+            await fetch(`/api/meetings/${meetingId}/audio/upload`, { method: "DELETE" }).catch(() => undefined);
+          } else if (status && status >= 500) {
+            setNeedsFinalize(true);
+            setNoticeMessage("Unggahan mungkin sudah tersimpan, tetapi belum masuk antrean. Coba selesaikan unggahan lagi.");
+          }
+        }
+      } else {
+        setNeedsFinalize(true);
+        setNoticeMessage("Audio sudah diunggah. Selesaikan penyimpanan agar pemrosesan dapat dimulai.");
+      }
+      setErrorMessage(error instanceof Error ? error.message : "Unggahan terputus. Periksa jaringan lalu coba lagi.");
+    } finally {
+      setIsUploading(false);
+    }
+  }
+
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     setErrorMessage(null);
     setNoticeMessage(null);
@@ -227,7 +374,7 @@ export function AudioCapturePanel() {
             {captureState === "stopping" ? "Mengakhiri rekaman…" : "Berhenti merekam"}
           </button>
         ) : (
-          <button className="record-button" type="button" onClick={startRecording} disabled={captureState === "requesting"}>
+          <button className="record-button" type="button" onClick={startRecording} disabled={captureState === "requesting" || isUploading}>
             <span className="record-indicator" aria-hidden="true" />
             {captureState === "requesting" ? "Meminta izin…" : "Mulai merekam"}
           </button>
@@ -236,7 +383,7 @@ export function AudioCapturePanel() {
           {formatAudioDuration(elapsedSeconds)}
         </time>
         <span className="audio-control-divider" aria-hidden="true" />
-        <label className={`file-picker-button${captureState !== "idle" ? " file-picker-disabled" : ""}`} htmlFor="meeting-audio-file">
+        <label className={`file-picker-button${captureState !== "idle" || isUploading ? " file-picker-disabled" : ""}`} htmlFor="meeting-audio-file">
           Pilih file audio
         </label>
         <input
@@ -245,7 +392,7 @@ export function AudioCapturePanel() {
           type="file"
           accept=".mp3,.m4a,.wav,.webm,audio/mpeg,audio/mp4,audio/wav,audio/webm"
           onChange={handleFileChange}
-          disabled={captureState !== "idle"}
+          disabled={captureState !== "idle" || isUploading}
           aria-describedby="audio-file-help"
         />
       </div>
@@ -263,6 +410,32 @@ export function AudioCapturePanel() {
           {/* biome-ignore lint/a11y/useMediaCaption: Audio is unprocessed, so captions are not yet available. */}
           <audio controls preload="metadata" src={previewUrl} aria-label="Putar audio yang dipilih" />
         </div>
+      ) : null}
+
+      {selectedFile && !needsFinalize ? (
+        <button className="record-button audio-upload-button" type="button" onClick={uploadSelectedAudio} disabled={isUploading}>
+          {isUploading ? "Mengunggah audio…" : "Unggah audio ke rapat"}
+        </button>
+      ) : null}
+
+      {isUploading ? (
+        <div className="audio-upload-progress" aria-live="polite">
+          <progress max={100} value={uploadProgress ?? undefined} aria-label="Progres unggah audio" />
+          <span>{uploadProgress === null ? "Mengunggah…" : `${uploadProgress}%`}</span>
+        </div>
+      ) : null}
+
+      {needsFinalize && !isUploading ? (
+        <button className="file-picker-button audio-upload-button" type="button" onClick={() => {
+          setIsUploading(true);
+          setErrorMessage(null);
+          void finalizeUploadedAudio().catch((error: unknown) => {
+            setNeedsFinalize(true);
+            setErrorMessage(error instanceof Error ? error.message : "Audio belum dapat diselesaikan.");
+          }).finally(() => setIsUploading(false));
+        }}>
+          Selesaikan unggahan audio
+        </button>
       ) : null}
     </div>
   );

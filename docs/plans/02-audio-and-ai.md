@@ -18,10 +18,10 @@ Jalankan setelah plan `01-foundation.md` selesai dan tergabung. Gunakan keputusa
 
 ### Task 2: B0.4 — Unggah audio private
 
-- [ ] Buat alur unggah ke bucket private di jalur pemilik/rapat, menggunakan resumable upload saat sesuai.
-- [ ] Verifikasi sesi, kepemilikan rapat, format, dan batas 25 MB di server sebelum membuat job.
-- [ ] Simpan metadata audio dan tampilkan progres/hasil unggah; jangan membuat job sebelum file tersedia.
-- [ ] Tangani unggahan terputus dan cegah file yatim atau job ganda bila aksi diulang.
+- [x] Buat alur unggah ke bucket private di jalur pemilik/rapat, menggunakan resumable upload saat sesuai.
+- [x] Verifikasi sesi, kepemilikan rapat, format, dan batas 25 MB di server sebelum membuat job.
+- [x] Simpan metadata audio dan tampilkan progres/hasil unggah; jangan membuat job sebelum file tersedia.
+- [x] Tangani unggahan terputus dan cegah file yatim atau job ganda bila aksi diulang.
 
 ### Task 3: B0.5 — Worker dan transkripsi
 

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const migration = readFileSync("supabase/migrations/20261009000000_meetings_and_jobs.sql", "utf8");
+const audioFinalizeMigration = readFileSync("supabase/migrations/20261009120000_finalize_audio_upload.sql", "utf8");
 
 function getPolicySql(name: string) {
   const start = migration.indexOf(`create policy "${name}"`);
@@ -65,4 +66,18 @@ test("every authenticated Storage operation checks the owner and meeting path", 
     assert.match(sql, /storage\.foldername\(name\)\)\[1\] = \(select auth\.uid\(\)\)::text/i);
     assert.match(sql, /meetings\.id::text = \(storage\.foldername\(name\)\)\[2\][\s\S]*meetings\.owner_id = \(select auth\.uid\(\)\)/i);
   }
+});
+
+test("audio finalization validates ownership and attaches audio plus a single job atomically", () => {
+  assert.match(audioFinalizeMigration, /create or replace function public\.finalize_meeting_audio/i);
+  assert.match(audioFinalizeMigration, /security definer[\s\S]*set search_path = ''/i);
+  assert.match(audioFinalizeMigration, /where meetings\.id = p_meeting_id and meetings\.owner_id = v_owner_id[\s\S]*for update/i);
+  assert.match(audioFinalizeMigration, /p_audio_size is null or p_audio_size <= 0 or p_audio_size > 26214400/i);
+  assert.match(audioFinalizeMigration, /p_audio_mime is null or p_audio_mime not in \('audio\/mpeg', 'audio\/mp4', 'audio\/wav', 'audio\/webm'\)/i);
+  assert.match(audioFinalizeMigration, /p_audio_path <> \(v_owner_id::text \|\| '\/' \|\| p_meeting_id::text \|\| '\/audio'\)/i);
+  assert.match(audioFinalizeMigration, /if v_audio_path = p_audio_path then\s+return 'existing'/i);
+  assert.match(audioFinalizeMigration, /set audio_path = p_audio_path,[\s\S]*insert into public\.jobs \(meeting_id, kind, status\)/i);
+  assert.match(audioFinalizeMigration, /where meeting_id = p_meeting_id and kind = 'transcribe'/i);
+  assert.match(audioFinalizeMigration, /revoke all on function public\.finalize_meeting_audio[\s\S]*from public, anon, authenticated/i);
+  assert.match(audioFinalizeMigration, /grant execute on function public\.finalize_meeting_audio[\s\S]*to service_role/i);
 });
