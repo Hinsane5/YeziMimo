@@ -2,7 +2,7 @@
 
 YeziMimo adalah aplikasi web untuk mengubah rekaman rapat menjadi transkrip dan draf notulen berbahasa Indonesia. Rapat berlangsung di luar aplikasi, baik tatap muka maupun melalui layanan lain. Pengguna merekam dengan mikrofon browser atau mengunggah hasil rekaman, lalu memeriksa dan mengedit hasilnya.
 
-**Status:** fondasi aplikasi B0.0 dan autentikasi B0.1 tersedia. Masuk dan keluar memakai Supabase Auth; daftar dan detail rapat masih menunggu B0.2.
+**Status:** fondasi aplikasi B0.0, autentikasi B0.1, dan skema serta pengelolaan data rapat B0.2 tersedia. Alur unggah dan pemrosesan audio menyusul pada B0.3–B0.6.
 
 ## Dokumen proyek
 
@@ -38,6 +38,12 @@ npm run dev
 Buka `http://localhost:3000`. Halaman awal menunjukkan apakah variabel Supabase dan worker sudah diisi. Pemeriksaan ini hanya memeriksa keberadaan variabel, bukan menghubungi layanan. Isi `.env.local` dengan URL proyek Supabase dan publishable key dari pengaturan API proyek. Buka Authentication → Users di dashboard Supabase untuk membuat akun, lalu masuk melalui `/login`. Jika Supabase belum disiapkan, halaman masuk menampilkan variabel yang perlu diisi. File `.env.local` diabaikan Git. Kunci service role dan OpenAI hanya boleh digunakan di server/worker; autentikasi web hanya memakai publishable key. Model dapat memakai nilai bawaan pada `.env.example`.
 
 Sesi Auth disimpan dalam cookie melalui `@supabase/ssr`. Proxy Next.js menyegarkan sesi, sedangkan layout halaman rapat memverifikasi klaim pengguna di server sebelum menampilkan konten privat. Koneksi Supabase sungguhan memerlukan proyek dan kredensial pengembang.
+
+### Menyiapkan skema Supabase
+
+Terapkan migrasi `supabase/migrations/20261009000000_meetings_and_jobs.sql` ke proyek Supabase, misalnya dengan membuka SQL Editor di dashboard, menyalin isi file, lalu menjalankannya. Migrasi membuat tabel `meetings` dan `jobs`, indeks, constraint, trigger waktu perubahan, RLS, serta bucket Storage `meeting-audio` yang private dengan batas 25 MB. Jalur file memakai format `{user_id}/{meeting_id}/{nama-file}`; policy memeriksa bahwa pengguna memiliki rapat pada segmen jalur tersebut. Pengguna biasa dapat membaca job milik sendiri dan menambahkan job antrean untuk rapatnya; hanya worker/server yang dapat mengubah status job.
+
+Setelah migrasi dan Auth disiapkan, masuk ke `/meetings` untuk membuat rapat, melihat daftar/detail, atau menghapus data rapat. Penghapusan saat ini menghapus baris rapat dan job melalui cascade; pembersihan objek audio Storage akan ditambahkan pada B0.8. Integrasi database dan Storage sungguhan belum diverifikasi tanpa kredensial proyek.
 
 Perintah proyek:
 

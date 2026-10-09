@@ -26,8 +26,8 @@ Bangun fondasi web, autentikasi, skema data, dan halaman rapat sesuai `docs/prd.
 
 ### Task 3: B0.2 — Skema, RLS, dan daftar rapat
 
-- [ ] Tambahkan migrasi SQL untuk `meetings` dan `jobs`, indeks yang dibutuhkan, constraint status, serta kebijakan RLS sesuai arsitektur.
-- [ ] Buat kebijakan private Storage untuk jalur file milik pengguna dan dokumentasikan pembuatan bucket.
-- [ ] Buat halaman daftar, buat, dan detail rapat; hanya pemilik yang boleh membaca/mengubah/menghapus.
-- [ ] Sediakan penghapusan data rapat awal; penghapusan file audio terkait dilengkapi pada B0.8.
-- [ ] Perbarui dokumentasi setup Supabase dan skema bila implementasi mengubah rancangan.
+- [x] Tambahkan migrasi SQL untuk `meetings` dan `jobs`, indeks yang dibutuhkan, constraint status, serta kebijakan RLS sesuai arsitektur.
+- [x] Buat kebijakan private Storage untuk jalur file milik pengguna dan dokumentasikan pembuatan bucket.
+- [x] Buat halaman daftar, buat, dan detail rapat; hanya pemilik yang boleh membaca/mengubah/menghapus.
+- [x] Sediakan penghapusan data rapat awal; penghapusan file audio terkait dilengkapi pada B0.8.
+- [x] Perbarui dokumentasi setup Supabase dan skema bila implementasi mengubah rancangan.

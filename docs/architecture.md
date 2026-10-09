@@ -63,8 +63,10 @@ Model transkripsi atau teks dapat diganti lewat konfigurasi server tanpa menguba
 
 | Tabel | Kolom utama | Aturan |
 | --- | --- | --- |
-| `meetings` | `id`, `owner_id`, `title`, `meeting_date`, `status`, `audio_path`, `audio_mime`, `audio_size`, `raw_transcript`, `edited_transcript`, `notes_json`, `error_code`, `created_at`, `updated_at` | Pemilik hanya mengakses baris miliknya. `audio_path` mengarah ke bucket private. |
-| `jobs` | `id`, `meeting_id`, `kind`, `status`, `attempts`, `lease_until`, `last_error`, `created_at`, `updated_at` | Worker mengklaim job secara atomik; satu job aktif per jenis pekerjaan dan rapat. |
+| `meetings` | `id`, `owner_id`, `title`, `meeting_date`, `status`, `audio_path`, `audio_mime`, `audio_size`, `raw_transcript`, `edited_transcript`, `notes_json`, `error_code`, `created_at`, `updated_at` | Status: `queued`, `transcribing`, `summarizing`, `ready`, `failed`; pemilik hanya mengakses barisnya. Audio dibatasi 25 MB. |
+| `jobs` | `id`, `meeting_id`, `kind`, `status`, `attempts`, `lease_until`, `last_error`, `created_at`, `updated_at` | Jenis awal: `transcribe`, `summarize`; status: `queued`, `processing`, `completed`, `failed`. Satu job aktif per jenis pekerjaan dan rapat. |
+
+Migrasi awal ada di `supabase/migrations/20261009000000_meetings_and_jobs.sql`. Migrasi mengaktifkan RLS untuk kedua tabel dan membuat bucket private `meeting-audio` (maksimum 25 MB). Jalur object adalah `{owner_id}/{meeting_id}/{filename}`. Policy Storage mensyaratkan segmen pertama sama dengan pengguna terautentikasi dan rapat di segmen kedua dimiliki pengguna itu. Pengguna dapat membaca job milik sendiri dan membuat job antrean hanya untuk rapatnya yang sudah memiliki audio/transkrip; worker menggunakan service role untuk mengubah status job. Penghapusan rapat menghapus baris job melalui foreign key; penghapusan object audio ditambahkan pada B0.8.
 
 `notes_json` berisi `summary`, `decisions[]`, dan `action_items[]`. Setiap keputusan/tugas memuat `evidence_text`; tugas juga memuat `owner` dan `due_date` yang boleh kosong. Skema lengkap ditetapkan saat B0.6. Simpan `raw_transcript` tanpa perubahan, dan gunakan `edited_transcript` untuk revisi pengguna. Perubahan transkrip menandai draf notulen sebagai perlu dibuat ulang.
 

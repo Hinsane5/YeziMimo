@@ -1,0 +1,49 @@
+export const MAX_MEETING_TITLE_LENGTH = 160;
+
+export type CreateMeetingInput = {
+  title: string;
+  meetingDate: string;
+};
+
+export type CreateMeetingValidation =
+  | { ok: true; value: CreateMeetingInput }
+  | { ok: false; field: "title" | "meetingDate" };
+
+function isCalendarDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000-")) {
+    return false;
+  }
+
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+export function validateCreateMeetingInput(title: string, meetingDate: string): CreateMeetingValidation {
+  const normalizedTitle = title.trim();
+
+  if (normalizedTitle.length === 0 || normalizedTitle.length > MAX_MEETING_TITLE_LENGTH) {
+    return { ok: false, field: "title" };
+  }
+
+  if (!isCalendarDate(meetingDate)) {
+    return { ok: false, field: "meetingDate" };
+  }
+
+  return { ok: true, value: { title: normalizedTitle, meetingDate } };
+}
+
+export function isMeetingId(value: string) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+const MEETING_STATUS_LABELS: Record<string, string> = {
+  queued: "Menunggu",
+  transcribing: "Mentranskripsikan",
+  summarizing: "Menyusun draf",
+  ready: "Siap ditinjau",
+  failed: "Perlu dicoba lagi",
+};
+
+export function getMeetingStatusLabel(status: string) {
+  return MEETING_STATUS_LABELS[status] ?? "Status tidak dikenal";
+}
