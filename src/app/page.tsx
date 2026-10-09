@@ -50,6 +50,7 @@ export default function Home() {
           <span className="topbar-dot" />
           <span>Asisten notulen rapat</span>
         </div>
+        <a className="topbar-action" href="/login">Masuk <span aria-hidden="true">↗</span></a>
       </header>
 
       <section className="hero" id="beranda" aria-labelledby="hero-title">

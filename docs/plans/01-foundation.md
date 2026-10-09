@@ -19,10 +19,10 @@ Bangun fondasi web, autentikasi, skema data, dan halaman rapat sesuai `docs/prd.
 
 ### Task 2: B0.1 — Autentikasi dan halaman privat
 
-- [ ] Integrasikan Supabase Auth email/kata sandi untuk Next.js dengan sesi yang terbaca di server dan browser.
-- [ ] Buat halaman masuk/keluar dan lindungi halaman daftar/detail rapat dari pengguna tanpa sesi.
-- [ ] Pastikan aksi server menggunakan identitas terverifikasi, bukan `owner_id` yang dikirim browser.
-- [ ] Tampilkan panduan setup yang jelas ketika proyek Supabase belum dikonfigurasi; lint dan typecheck tetap lulus.
+- [x] Integrasikan Supabase Auth email/kata sandi untuk Next.js dengan sesi yang terbaca di server dan browser.
+- [x] Buat halaman masuk/keluar dan lindungi halaman daftar/detail rapat dari pengguna tanpa sesi.
+- [x] Pastikan aksi server menggunakan identitas terverifikasi, bukan `owner_id` yang dikirim browser.
+- [x] Tampilkan panduan setup yang jelas ketika proyek Supabase belum dikonfigurasi; lint dan typecheck tetap lulus.
 
 ### Task 3: B0.2 — Skema, RLS, dan daftar rapat
 

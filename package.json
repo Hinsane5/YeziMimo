@@ -12,7 +12,7 @@
     "build": "next build",
     "lint": "biome lint .",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/runtime-configuration.test.ts",
+    "test": "tsx --test tests/*.test.ts",
     "worker": "node scripts/worker-placeholder.mjs"
   },
   "repository": {
@@ -28,6 +28,8 @@
   },
   "homepage": "https://github.com/Hinsane5/YeziMimo#readme",
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.117.3",
     "next": "^16.4.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
