@@ -6,6 +6,15 @@ Nilai S01–S06 dengan aplikasi, Supabase, OpenAI, worker, dan tiga rekaman Baha
 
 **Pembaruan 2026-10-13:** pelaksanaan penerimaan **TERHALANG**. [Audit kesiapan](b09-readiness.md) belum dapat membuktikan proyek Supabase uji beserta migrasi dan dua akun, kredensial layanan lengkap, atau tiga rekaman berizin dengan acuan manual. Seluruh S01–S06 tercatat `TERHALANG` sebagai status pengujian pada lembar hasil; tidak satu pun dinilai lulus/gagal. Checkbox tetap terbuka dan plan berikutnya belum aktif.
 
+## Temuan tes database lokal: B0.7 dan B0.8
+
+Tes RPC pada PostgreSQL lokal sekali pakai (tanpa data rapat nyata atau layanan eksternal) menjalankan 82 tes: 80 lulus dan 2 gagal pada 2026-10-13. Ini bukan hasil penerimaan S01–S06. Sesuai aturan temuan B0.9, ID asal berikut ditambahkan ke plan aktif sebelum perbaikan didelegasikan:
+
+- [ ] **B0.7 — RPC edit:** `save_meeting_edits` memakai `pg_catalog.jsonb_object_length(jsonb)`, yang tidak ada di PostgreSQL 17. Perbaiki validasi panjang object JSONB tanpa melonggarkan syarat tepat tiga kunci pada notulen, dua kunci pada keputusan, dan empat kunci pada tindak lanjut. Bukti penerimaan: tes integrasi edit pada database disposable lulus, termasuk penolakan pemilik lain dan pemisahan transkrip mentah/revisi; lint dan typecheck tetap lulus.
+- [ ] **B0.8 — tes retry:** tes integrasi mengharapkan retry berulang berhasil, tetapi query kedua dijalankan melalui sesi `psql` baru tanpa klaim pemilik. Tentukan apakah kegagalan ada pada tes atau RPC, lalu perbaiki hanya penyebab yang terbukti. Bukti penerimaan: retry berulang oleh pemilik mengembalikan sukses tanpa job aktif ganda, pemilik lain tetap ditolak, dan tes RPC database disposable lulus.
+
+Perbaikan ini tidak menutup gerbang B0.9. Setelah digabung, jalankan ulang tes database dan catat hasilnya; S01–S06 tetap membutuhkan proyek Supabase, worker, OpenAI, dan rekaman berizin.
+
 Koordinator Orca bertanggung jawab atas urutan, bukti, dan keputusan. Pekerja dapat menyiapkan lingkungan uji, memeriksa isolasi akses, menghitung WER, atau meninjau dukungan notulen sebagai tugas terpisah setelah data dan akses tersedia. Satu pekerja hanya menerima satu cakupan tugas dan kepemilikan file yang jelas. Jangan menyalin audio/transkrip nyata, token, atau rahasia ke prompt, log, Git, fixture, atau laporan publik.
 
 ## Gerbang awal
