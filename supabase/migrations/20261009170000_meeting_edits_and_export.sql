@@ -51,7 +51,11 @@ begin
   if p_update_notes then
     if p_notes_json is null
       or pg_catalog.jsonb_typeof(p_notes_json) is distinct from 'object'
-      or pg_catalog.jsonb_object_length(p_notes_json) <> 3
+      or (case
+        when pg_catalog.jsonb_typeof(p_notes_json) = 'object' then
+          (select pg_catalog.count(*) from pg_catalog.jsonb_object_keys(p_notes_json)) <> 3
+        else false
+      end)
       or pg_catalog.octet_length(p_notes_json::text) > 1000000
       or not (p_notes_json ?& array['summary', 'decisions', 'action_items'])
       or pg_catalog.jsonb_typeof(p_notes_json->'summary') is distinct from 'string'
@@ -67,7 +71,11 @@ begin
     for v_item in select value from pg_catalog.jsonb_array_elements(p_notes_json->'decisions') as entries(value)
     loop
       if pg_catalog.jsonb_typeof(v_item) <> 'object'
-        or pg_catalog.jsonb_object_length(v_item) <> 2
+        or (case
+          when pg_catalog.jsonb_typeof(v_item) = 'object' then
+            (select pg_catalog.count(*) from pg_catalog.jsonb_object_keys(v_item)) <> 2
+          else false
+        end)
         or not (v_item ?& array['decision', 'evidence_text'])
         or pg_catalog.jsonb_typeof(v_item->'decision') <> 'string'
         or pg_catalog.jsonb_typeof(v_item->'evidence_text') <> 'string'
@@ -82,7 +90,11 @@ begin
     for v_item in select value from pg_catalog.jsonb_array_elements(p_notes_json->'action_items') as entries(value)
     loop
       if pg_catalog.jsonb_typeof(v_item) <> 'object'
-        or pg_catalog.jsonb_object_length(v_item) <> 4
+        or (case
+          when pg_catalog.jsonb_typeof(v_item) = 'object' then
+            (select pg_catalog.count(*) from pg_catalog.jsonb_object_keys(v_item)) <> 4
+          else false
+        end)
         or not (v_item ?& array['task', 'owner', 'due_date', 'evidence_text'])
         or pg_catalog.jsonb_typeof(v_item->'task') <> 'string'
         or pg_catalog.jsonb_typeof(v_item->'owner') <> 'string'
