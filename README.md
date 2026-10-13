@@ -107,6 +107,8 @@ npm test
 
 Tes RPC PostgreSQL dijalankan bersama `npm test` bila `MEETING_TEST_DATABASE_URL` diisi. Gunakan database PostgreSQL khusus yang kosong dan dapat membuat role; tes membuat skema Auth/Storage simulasi dan menerapkan migrasi YeziMimo. Tanpa variabel itu, tes integrasi dilewati.
 
+Untuk menghitung WER S02 setelah transkrip acuan manual dan hasil ASR tersedia, jalankan `node scripts/wer.mjs <acuan.txt> <hasil-asr.txt>` pada berkas UTF-8 di lokasi privat. Alat ini melaporkan substitusi (S), penghapusan (D), penyisipan (I), jumlah kata acuan (N), dan WER. Jangan simpan kedua berkas itu di Git atau menyalin isinya ke log/laporan. Uji alat dengan `node --test tests/wer.test.mjs`; lulusnya uji sintetis tidak membuktikan S02.
+
 Validasi statis dapat berjalan tanpa kredensial layanan. Untuk menilai penerimaan aktual S01–S06, siapkan proyek Supabase, kredensial OpenAI, worker aktif, dan tiga rekaman yang penggunaannya disetujui. Prosedur dan lembar hasil ada di [panduan verifikasi manual](docs/manual-acceptance.md). Jangan anggap validasi statis sebagai bukti integrasi atau kualitas.
 
 ## Alur pengguna MVP
