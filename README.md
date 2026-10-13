@@ -1,8 +1,10 @@
 # YeziMimo
 
-YeziMimo adalah aplikasi web untuk mengubah rekaman rapat menjadi transkrip dan draf notulen berbahasa Indonesia. Rapat berlangsung di luar aplikasi, baik tatap muka maupun melalui layanan lain. Pengguna merekam dengan mikrofon browser atau mengunggah hasil rekaman, lalu memeriksa dan mengedit hasilnya.
+YeziMimo adalah aplikasi web untuk mengubah rekaman percakapan menjadi transkrip dan draf catatan berbahasa Indonesia. MVP yang tersedia saat ini menangani rapat umum; produk direncanakan berkembang ke rapat tim kesehatan dan konsultasi pasien–dokter dengan kamus istilah medis serta review manusia. Percakapan berlangsung di luar aplikasi. Pengguna merekam dengan mikrofon browser atau mengunggah audio, lalu memeriksa dan mengedit hasilnya.
 
 **Status:** implementasi B0.0–B0.8 tersedia, termasuk edit/ekspor, retry, dan penghapusan audio. Penerimaan B0.9 (S01–S06) belum diverifikasi dengan layanan dan rekaman uji sungguhan. Ikuti [panduan verifikasi manual](docs/manual-acceptance.md); status ini tidak menyatakan target kualitas sudah tercapai.
+
+**Roadmap domain:** profil rapat/konsultasi kesehatan serta ASR open-source yang di-host dan di-fine-tune sendiri belum diimplementasikan. MVP masih menggunakan OpenAI API untuk transkripsi dan pembuatan notulen. Roadmap mengganti API transkripsi untuk audio; pilihan model teks untuk ringkasan adalah keputusan data-flow terpisah sebelum memakai data sensitif.
 
 ## Dokumen proyek
 
@@ -12,7 +14,11 @@ YeziMimo adalah aplikasi web untuk mengubah rekaman rapat menjadi transkrip dan 
 | [Features](docs/features.md) | Perilaku setiap fitur MVP dan fitur setelah MVP |
 | [Architecture](docs/architecture.md) | Diagram, komponen, data, keamanan, dan batasan teknis |
 | [Backlog](docs/backlog.md) | Urutan pekerjaan B0.0–B0.9 dan pekerjaan lanjutan |
+| [Plan aktif Orca](docs/plans/README.md) | Gerbang pekerjaan dan aturan perpindahan plan |
+| [Panduan koordinator Orca](docs/orca-orchestration.md) | Pembagian tugas, bukti hasil, dan prompt awal koordinator |
 | [Verifikasi manual](docs/manual-acceptance.md) | Prosedur penerimaan S01–S06 dan template pencatatan hasil |
+| [Perluasan domain](docs/domain-expansion.md) | Cakupan rapat kesehatan dan konsultasi pasien–dokter, istilah medis, serta gerbang privasi |
+| [Roadmap ASR mandiri](docs/asr-roadmap.md) | Target model ASR open-source self-hosted, dataset, fine-tuning, evaluasi, dan infrastruktur |
 | [AGENTS.md](AGENTS.md) | Aturan kerja untuk coding agent |
 
 ## Stack yang dipilih
@@ -20,10 +26,17 @@ YeziMimo adalah aplikasi web untuk mengubah rekaman rapat menjadi transkrip dan 
 - Next.js App Router, TypeScript, dan Tailwind CSS untuk web dan API.
 - Browser `getUserMedia()` dan `MediaRecorder` untuk merekam audio mikrofon.
 - Supabase Auth, PostgreSQL, dan private Storage untuk akun, data rapat, dan rekaman.
-- OpenAI File Transcription API untuk transkrip; model teks dengan Structured Outputs untuk draf notulen.
+- **MVP saat ini:** OpenAI File Transcription API untuk transkrip; model teks dengan Structured Outputs untuk draf notulen.
+- **Roadmap:** model ASR open-source yang di-host dan di-fine-tune sendiri; framework, model dasar, dan compute dipilih melalui benchmark sebelum implementasi.
 - Node.js worker terpisah untuk memproses antrean transkripsi dan pembuatan notulen.
 
 Pilihan dan alasannya dijelaskan di [arsitektur](docs/architecture.md).
+
+## Menjalankan pekerjaan di Orca
+
+Gunakan satu agen sebagai koordinator dan berikan [panduan koordinator Orca](docs/orca-orchestration.md) sebagai instruksi awal. Koordinator membaca `AGENTS.md` dan [penunjuk plan aktif](docs/plans/README.md), lalu membagi pekerjaan yang sudah lolos dependensi kepada agen pekerja melalui orchestration Orca. Pekerjaan aktif sekarang adalah penerimaan B0.9; plan kesehatan belum boleh dijalankan sampai hasil penerimaan dicatat.
+
+Sebelum membuat worktree pekerja, siapkan commit dasar yang memuat dokumen dan aturan terbaru. Worktree baru tidak otomatis membawa perubahan lokal yang belum di-commit. Koordinator harus meninjau status Git dan tidak boleh menganggap dokumen yang hanya ada di checkout utama sudah tersedia pada pekerja.
 
 ## Menjalankan aplikasi lokal
 
@@ -31,9 +44,11 @@ Persyaratan: Node.js 20.9 atau lebih baru dan npm untuk web. Worker memakai `--e
 
 ```bash
 npm install
-cp .env.example .env.local
+cp -n .env.example .env.local
 npm run dev
 ```
+
+`cp -n` membuat `.env.local` hanya bila belum ada; jika file itu sudah ada, edit file yang ada agar konfigurasi lokal tidak tertimpa.
 
 Buka `http://localhost:3000`. Halaman awal menunjukkan apakah variabel Supabase dan worker sudah diisi. Pemeriksaan ini hanya memeriksa keberadaan variabel, bukan menghubungi layanan. Buat akun uji melalui Authentication → Users di dashboard Supabase, lalu masuk melalui `/login`. Jika Supabase belum disiapkan, halaman masuk menampilkan variabel yang perlu diisi. File `.env.local` diabaikan Git. Kunci service role dan OpenAI hanya boleh digunakan di server/worker; autentikasi web hanya memakai publishable key.
 

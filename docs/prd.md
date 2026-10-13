@@ -1,18 +1,27 @@
-# PRD — YeziMimo MVP
+# PRD — YeziMimo
 
 ## Ringkasan
 
-YeziMimo membantu peserta rapat membuat notulen dari rekaman audio. Pengguna mengunggah file atau merekam lewat mikrofon browser, lalu menerima transkrip dan draf notulen yang dapat diedit. Rapatnya sendiri berlangsung di luar YeziMimo.
+YeziMimo membantu peserta rapat membuat transkrip dan draf notulen dari rekaman audio. Pengguna mengunggah file atau merekam lewat mikrofon browser, lalu meninjau dan mengedit hasilnya. Rapat berlangsung di luar YeziMimo. MVP saat ini menangani rapat umum; perluasan setelah MVP akan menambahkan profil kesehatan dan bantuan untuk istilah medis yang jarang disebut.
 
 ## Masalah dan pengguna
 
-Menulis notulen sambil mengikuti rapat membuat poin penting mudah terlewat. Menyalin ulang rekaman secara manual memakan waktu. Pengguna utama adalah mahasiswa, anggota organisasi, dan tim kecil yang membutuhkan catatan keputusan dan tindak lanjut setelah rapat.
+Menulis notulen sambil mengikuti rapat membuat poin penting mudah terlewat. Menyalin ulang rekaman secara manual memakan waktu. Pengguna utama adalah mahasiswa, anggota organisasi, dan tim kecil yang membutuhkan catatan keputusan dan tindak lanjut setelah rapat. Perluasan produk ingin menjajaki konferensi kasus/serah-terima klinis serta konsultasi pasien–dokter. Alur konsultasi masuk tahap terpisah setelah kebutuhan data, persetujuan, keamanan, dan tinjauan profesionalnya ditetapkan.
 
 ## Tujuan MVP
 
 1. Mengubah audio rapat berbahasa Indonesia menjadi transkrip yang bisa diperiksa.
 2. Menghasilkan draf notulen berisi ringkasan, keputusan, dan tindak lanjut yang merujuk pada isi transkrip.
 3. Menyimpan rapat secara privat dan memungkinkan pemilik memperbaiki hasil sebelum mengunduhnya.
+4. Setelah MVP stabil, menyediakan konteks domain dan kamus istilah medis terkurasi agar istilah yang jarang disebut lebih mudah dikenali dan diverifikasi.
+
+## Perluasan ruang lingkup setelah MVP
+
+- Profil awal yang direncanakan adalah **rapat tim kesehatan** seperti konferensi kasus dan serah-terima, lalu **konsultasi pasien–dokter** sebagai alur terpisah. Hasil tetap berupa draf untuk ditinjau profesional.
+- Target transkripsi domain menggunakan ASR open-source yang di-host dan di-fine-tune sendiri, bukan API speech-to-text pihak ketiga. Kamus istilah terkurasi per spesialisasi medis akan dipakai melalui adaptasi model yang dievaluasi; petunjuk istilah bukan jaminan bahwa istilah dikenali. Rencana teknis ada di [asr-roadmap.md](asr-roadmap.md).
+- Sistem mempertahankan transkrip mentah. Kandidat koreksi istilah ditampilkan untuk diperiksa, dengan kutipan/konteks audio bila tersedia; sistem tidak mengganti teks mentah secara diam-diam.
+- Sistem tetap menghasilkan draf catatan, bukan diagnosis/rekomendasi terapi otomatis atau rekam medis resmi. Konsultasi klinis merupakan tahapan produk tersendiri dengan kajian ruang lingkup, privasi, keamanan, serta persetujuan sebelum pilot memakai data nyata.
+- Persyaratan, batas data, dan backlog rinci ada di [domain-expansion.md](domain-expansion.md).
 
 ## Di luar ruang lingkup MVP
 
@@ -22,6 +31,8 @@ Menulis notulen sambil mengikuti rapat membuat poin penting mudah terlewat. Meny
 - Teks langsung saat rapat berlangsung dan label pembicara otomatis.
 - Kolaborasi beberapa editor dalam satu rapat.
 - Jaminan akurasi transkrip atau notulen tanpa tinjauan manusia.
+- Sistem rekam medis elektronik resmi, diagnosis atau rekomendasi terapi otomatis, dan klaim kepatuhan terhadap regulasi.
+- Pemrosesan konsultasi pasien–dokter sebelum alur khususnya melewati gerbang domain dan pilot yang disetujui.
 
 ## Alur utama
 
@@ -44,7 +55,19 @@ Menulis notulen sambil mengikuti rapat membuat poin penting mudah terlewat. Meny
 | F06 | Draf notulen: ringkasan, keputusan, tindak lanjut | Wajib |
 | F07 | Simpan revisi dan unduh notulen | Wajib |
 | F08 | Status gagal yang jelas dan aksi coba lagi | Wajib |
-| F09 | Label pembicara dan pencarian lintas rapat | Setelah MVP |
+| F09 | Label pembicara otomatis | Setelah MVP |
+| F10 | Transkrip langsung | Setelah MVP |
+| F11 | Pemrosesan audio >25 MB melalui kompresi/pemecahan | Setelah MVP |
+| F12 | Ekspor PDF/DOCX | Setelah MVP |
+| F13 | Rapat suara/video di dalam aplikasi | Produk terpisah |
+| F14 | Pencarian lintas rapat | Setelah MVP |
+| DX01 | Profil rapat umum dan kesehatan dengan template yang sesuai | Setelah MVP |
+| DX02 | Mengganti API speech-to-text MVP dengan layanan ASR open-source self-hosted yang di-fine-tune | Setelah seleksi model, dataset, infrastruktur, dan evaluasi |
+| DX03 | Kamus istilah medis terkurasi per spesialisasi dan adaptasi transkripsi | Setelah MVP |
+| DX04 | Kandidat istilah yang meragukan untuk ditinjau tanpa mengubah transkrip mentah | Setelah MVP |
+| DX05 | Template notulen rapat tim kesehatan dengan kutipan sumber | Setelah MVP |
+| DX06 | Alur konsultasi pasien–dokter yang terpisah dari notulen rapat | Setelah MVP; wajib melewati gerbang domain |
+| DX07 | Gerbang privasi, keamanan, dan tinjauan tenaga kesehatan sebelum pilot | Wajib sebelum pilot |
 
 Perilaku detail dan kasus tepi ada di [features.md](features.md).
 
@@ -54,6 +77,7 @@ Perilaku detail dan kasus tepi ada di [features.md](features.md).
 - Kunci API tidak pernah dikirim ke browser. Tidak ada audio/transkrip pribadi dalam log aplikasi.
 - UI responsif pada laptop dan HP; mikrofon berjalan pada `localhost` atau HTTPS.
 - Pekerjaan AI diproses di luar request web agar unggahan dan halaman tetap responsif.
+- Target ASR domain berjalan pada service privat yang dikendalikan proyek; audio tidak dikirim ke API speech-to-text pihak ketiga. Model teks untuk ringkasan adalah alur terpisah dan harus ditinjau sebelum memproses transkrip domain sensitif.
 - Gagalnya satu job tidak menghilangkan rekaman atau hasil edit yang sudah tersimpan.
 
 ## Kriteria sukses MVP
@@ -71,9 +95,24 @@ Pengujian penerimaan dilakukan dengan sekurangnya tiga rekaman berbahasa Indones
 
 S02 adalah target kualitas untuk demonstrasi, bukan janji untuk semua aksen dan kondisi audio. Catat hasil aktual dan penyebab bila target tidak tercapai.
 
+### Kriteria gerbang perluasan domain
+
+Kriteria ini berlaku setelah B0.9 dan sebelum pilot kesehatan, baik rapat profesional maupun konsultasi pasien–dokter. Ambang numerik untuk istilah khusus harus ditetapkan bersama reviewer kesehatan sebelum pengujian, bukan dipilih setelah melihat hasil.
+
+| ID | Kriteria terukur |
+| --- | --- |
+| D01 | Evaluasi memakai rekaman sintetis, terde-identifikasi, atau berizin; label istilah acuan dibuat dan diperiksa oleh ahli domain. Recall istilah, kesalahan ejaan/substitusi, dan false insertion dilaporkan terpisah per domain. |
+| D02 | Transkrip mentah tidak pernah ditimpa oleh koreksi berbasis kamus/model. Setiap kandidat istilah dapat diterima, diperbaiki, atau ditolak pengguna; istilah yang tidak terdengar tidak boleh disisipkan. |
+| D03 | Keputusan, tindak lanjut, dan ringkasan kesehatan tetap didukung kutipan transkrip; sistem tidak menyimpulkan diagnosis atau terapi. |
+| D04 | Sebelum pilot data nyata, ada tinjauan kebutuhan akses, persetujuan/pemberitahuan, retensi/penghapusan, vendor/pemroses, transfer data, dan kewajiban organisasi oleh pihak yang berwenang. |
+| D05 | Reviewer tenaga kesehatan menilai template serta hasil contoh; pilot mempunyai persetujuan dan daftar batas penggunaan yang terdokumentasi. |
+| D06 | Alur konsultasi memiliki atribusi siapa yang menyatakan setiap informasi, ditinjau dokter sebelum dipakai, dan tidak mengubah draf menjadi rekam medis resmi secara otomatis. |
+
 ## Asumsi dan ketergantungan
 
 - Pengembang menyediakan proyek Supabase dan kunci OpenAI; penggunaan layanan tersebut dapat menimbulkan biaya.
+- Implementasi MVP saat ini masih memakai API transkripsi OpenAI dan model teks OpenAI; DX02 adalah roadmap, belum ada perubahan kode layanan.
 - Rekaman rapat yang panjang mungkin melewati batas 25 MB API transkripsi. MVP menolak file yang melewati batas; kompresi/pemecahan audio adalah pengembangan berikutnya.
 - Browser meminta izin mikrofon. Kualitas suara dan format rekaman dapat berbeda antar browser.
 - Pengguna memiliki izin untuk merekam dan memproses percakapan peserta.
+- Penggunaan nyata yang menyentuh data kesehatan bergantung pada konteks, dasar pemrosesan, kebijakan organisasi, dan tinjauan regulasi/privasi; persetujuan merekam saja tidak diasumsikan menyelesaikan seluruh persyaratan. Draf konsultasi harus tetap ditinjau dokter sebelum dipakai atau dimasukkan ke sistem resmi.

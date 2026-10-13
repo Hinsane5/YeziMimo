@@ -13,14 +13,31 @@ Urutan B0 adalah MVP. Nomor menunjukkan urutan dan dependensi, bukan status. Kri
 | B0.6 | Pembuatan draf notulen | Ringkasan, keputusan, tugas, dan bukti transkrip tersimpan; nilai tak diketahui kosong | B0.5 | 02 |
 | B0.7 | Edit dan ekspor | Revisi bertahan setelah refresh; unduhan Markdown/teks benar | B0.6 | 03 |
 | B0.8 | Kegagalan, retry, dan penghapusan tuntas | Job gagal bisa dicoba ulang; penghapusan membersihkan data/file | B0.5–B0.7 | 03 |
-| B0.9 | Verifikasi penerimaan dengan layanan sungguhan | S01–S06 dinilai dengan contoh audio dan hasil dicatat | B0.0–B0.8, kredensial layanan | Manual |
+| B0.9 | Verifikasi penerimaan dengan layanan sungguhan | S01–S06 dinilai dengan contoh audio dan hasil dicatat | B0.0–B0.8, kredensial layanan | [Aktif](plans/active-mvp-acceptance.md) |
 
-## Setelah MVP
+## Setelah MVP: ASR mandiri dan domain kesehatan
 
-| ID | Pekerjaan | Syarat masuk |
-| --- | --- | --- |
-| B1.0 | Label pembicara otomatis | MVP stabil dan contoh rapat multi pembicara tersedia |
-| B1.1 | Audio >25 MB melalui kompresi/pemecahan | Kebutuhan durasi panjang terbukti |
-| B1.2 | Pencarian rapat dan ekspor PDF/DOCX | Pengguna membutuhkan arsip lebih besar |
-| B1.3 | Transkripsi langsung | Kebutuhan realtime tervalidasi |
-| B1.4 | Rapat di dalam aplikasi | Diputuskan sebagai produk baru dengan ruang lingkup panggilan suara/video |
+Pekerjaan DX belum diimplementasikan dan tidak mengubah status B0.0–B0.9. B0.9 perlu dinilai dahulu. ASR target adalah model open-source yang di-host dan di-fine-tune sendiri; MVP saat ini masih menggunakan API speech-to-text eksternal sampai migrasi ASR selesai dan diterima.
+
+| ID | Pekerjaan | Hasil yang dapat diperiksa | Dependensi | Plan |
+| --- | --- | --- | --- | --- |
+| B1.0 | Label pembicara otomatis | Label dan segmen pembicara dapat ditinjau pada contoh multi pembicara | MVP stabil | TBD |
+| B1.1 | Audio >25 MB melalui kompresi/pemecahan | Durasi lebih panjang diproses tanpa kehilangan urutan/konteks | Kebutuhan durasi panjang terbukti | TBD |
+| B1.2 | Pencarian rapat dan ekspor PDF/DOCX | Arsip dapat dicari dan format ekspor tambahan tervalidasi | MVP stabil | TBD |
+| B1.3 | Transkripsi langsung | Kebutuhan realtime tervalidasi dan arsitektur realtime disetujui | Discovery tersendiri | TBD |
+| B1.4 | Rapat di dalam aplikasi | Produk panggilan suara/video memiliki keputusan scope tersendiri | Discovery tersendiri | TBD |
+| B1.5 | Discovery domain, data-flow, dan gerbang privasi | Petakan rapat tim kesehatan serta konsultasi pasien–dokter; pihak, akses, tujuan, consent/pemberitahuan, retensi, penghapusan, vendor, transfer data, dan tinjauan organisasi/profesional tercatat; putuskan apakah teks transkrip boleh dikirim ke model eksternal untuk ringkasan | B0.9 | 04 |
+| B1.6 | Seleksi model ASR open-source self-hosted | Benchmark kandidat Bahasa Indonesia; pilih model dasar, lisensi, kebutuhan GPU/CPU, latency, deployment, fine-tuning, dan jalur penghentian API transkripsi eksternal | B1.5 | 04 |
+| B1.7 | Dataset dan pipeline anotasi berizin | Korpus train/validation/test terpisah; audio dan transkrip memiliki hak/izin jelas; istilah medis ditinjau tenaga kesehatan; data sensitif tidak masuk repo/log | B1.5, B1.6 | 04 |
+| B1.8 | Layanan ASR mandiri dan baseline fine-tuning | Worker mengirim audio hanya ke layanan privat yang dioperasikan proyek; model/version dan hasil tercatat; fallback tidak memakai speech-to-text API eksternal | B1.6, B1.7 | 04 |
+| B1.9 | Kamus istilah dan review kandidat | Istilah baku/alias diberi sumber dan scope; adaptasi model mengurangi kesalahan tanpa menambah istilah yang tidak diucapkan; raw transcript tetap utuh | B1.8 | 04 |
+| B1.10 | Template rapat tim kesehatan | Draf konferensi kasus/serah-terima memiliki kutipan, atribusi, dan batas klinis; ditinjau tenaga kesehatan | B1.5, B1.9 | 04 |
+| B1.11 | Alur konsultasi pasien–dokter | Template membedakan pernyataan pasien/tenaga kesehatan; dokter memeriksa hasil; tidak ada diagnosis/terapi hasil inferensi atau klaim rekam medis resmi | B1.5, B1.9, B1.10 | 04 |
+| B1.12 | Evaluasi dan pilot domain kesehatan | Recall istilah, WER/CER, substitusi, penghapusan, false insertion, dukungan bukti, privasi, dan hasil review ahli dicatat; hanya data uji yang disetujui dipakai | B1.7–B1.11 | 04 |
+
+### Gate data untuk backlog domain
+
+- Jangan mulai pilot memakai rekaman konsultasi pasien–dokter atau rapat kesehatan nyata sebelum B1.5 disetujui pemilik sistem dan pihak berwenang yang relevan.
+- Jangan menyimpan data pasien, transkrip, atau audio berizin di Git. Dataset hanya berada di storage privat yang akses, retensi, dan penghapusannya ditetapkan.
+- B1.8 mengganti API transkripsi eksternal untuk audio. OpenAI Notes API yang dipakai MVP untuk ringkasan adalah alur data terpisah; B1.5 harus menetapkan apakah teks sensitif boleh dikirim ke provider eksternal atau perlu model teks yang di-host sendiri.
+- Ambang kualitas istilah harus ditetapkan sebelum membuka hasil benchmark. Laporan memisahkan term recall dari false insertion agar kamus tidak sekadar mendorong model menyisipkan kata.

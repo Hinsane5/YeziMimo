@@ -54,6 +54,35 @@ Dokumen ini menjelaskan perilaku MVP. ID F mengacu ke [PRD](prd.md); ID B mengac
 - Tangani mikrofon ditolak, jaringan terputus, provider gagal, dan audio tanpa percakapan yang dapat dikenali dengan pesan yang dapat dipahami.
 - Kegagalan transkripsi atau ringkasan tidak membocorkan kunci API atau rincian internal.
 
+## Perluasan domain dan ASR setelah MVP
+
+Bagian ini menjelaskan sasaran roadmap dan belum tersedia di aplikasi saat ini. Detail risiko dan batas pemakaian ada di [domain-expansion.md](domain-expansion.md); desain ASR ada di [asr-roadmap.md](asr-roadmap.md).
+
+### DX01 — Profil domain
+
+- Pengguna memilih rapat umum, rapat tim kesehatan, atau konsultasi pasien–dokter.
+- Profil rapat dan profil konsultasi memiliki template, atribusi pembicara, aturan akses, dan acceptance criteria berbeda.
+- Profil tidak mengubah transkrip mentah atau memberi klaim kepatuhan.
+
+### DX02–DX04 — ASR mandiri, kamus, dan review istilah
+
+- Targetnya layanan ASR yang dioperasikan YeziMimo dengan model open-source yang di-host dan di-fine-tune sendiri. Audio tidak dikirim ke API speech-to-text pihak ketiga.
+- Kamus istilah medis terkurasi per spesialisasi dipakai sebagai adaptasi model hanya melalui mekanisme yang terbukti cocok untuk model yang dipilih.
+- Raw transcript dan transkrip hasil koreksi tetap terpisah. Sistem dapat menyajikan kandidat istilah yang tidak pasti; pengguna harus dapat menerima, mengedit, atau menolak setiap kandidat.
+- Kandidat harus merujuk ke potongan teks/audio bila tersedia. Istilah kamus tidak boleh muncul bila tidak didukung ucapan. Ukur false insertion selain recall istilah.
+- Model ASR tidak dianggap mengenali diagnosis, dosis, nama obat, atau prosedur dengan benar tanpa pemeriksaan manusia.
+
+### DX05 — Template rapat tim kesehatan
+
+- Rapat tim kesehatan: diskusi, keputusan yang disebut, pertanyaan terbuka, tindak lanjut, dan penanggung jawab hanya bila disebut.
+- Semua keluaran berstatus draf. Tidak ada kesimpulan profesional yang tidak dinyatakan dalam percakapan.
+
+### DX06 — Template konsultasi
+
+- Konsultasi pasien–dokter membedakan laporan pasien dari pernyataan tenaga kesehatan. Tidak menyimpulkan diagnosis, dosis, alergi, atau rencana terapi.
+- Dokter memeriksa, menyunting, dan memutuskan penggunaan hasil. Aplikasi tidak menyatakan hasil sebagai rekam medis resmi.
+- Akses peserta/organisasi, persetujuan/pemberitahuan, retensi, serta penghapusan harus dirancang sebelum uji data nyata.
+
 ## Setelah MVP
 
 | ID | Fitur | Alasan ditunda |
@@ -63,3 +92,11 @@ Dokumen ini menjelaskan perilaku MVP. ID F mengacu ke [PRD](prd.md); ID B mengac
 | F11 | Audio >25 MB | Perlu kompresi/pemecahan dengan penggabungan yang menjaga konteks. |
 | F12 | Ekspor PDF/DOCX | MVP cukup dengan format yang mudah diedit. |
 | F13 | Rapat/video call di dalam aplikasi | Produk dan infrastruktur komunikasi terpisah. |
+| F14 | Pencarian lintas rapat | Ditunda sampai kebutuhan arsip dan skala penggunaan tervalidasi. |
+| DX01 | Profil domain dan template kesehatan | Perlu desain domain, tata kelola data, dan review profesional. |
+| DX02 | ASR open-source self-hosted dan fine-tuned | Perlu uji model, dataset berizin, pipeline training, compute/GPU, serving, monitoring, serta evaluasi sebelum mengganti transcriber MVP. |
+| DX03 | Kamus istilah medis dan adaptasi model | Pilih scope per spesialisasi, sumber/reviewer, dan metode adaptasi yang tidak menambah istilah yang tidak diucapkan. |
+| DX04 | Kandidat istilah untuk direview | Harus diuji terhadap istilah terucap dan false insertion; tidak boleh menimpa transkrip mentah. |
+| DX05 | Template rapat tim kesehatan | Perlu review tenaga kesehatan dan pilot yang disetujui. |
+| DX06 | Alur konsultasi pasien–dokter | Data, akses, atribusi, consent, serta dampak pemakaian berbeda dari notulen rapat; memerlukan gate tersendiri. |
+| DX07 | Gerbang privasi, keamanan, evaluasi, dan pilot | Memerlukan benchmark terkurasi, reviewer tenaga kesehatan, ambang penerimaan, serta persetujuan privasi/keamanan. |

@@ -1,0 +1,23 @@
+# Plan aktif: penerimaan MVP (B0.9)
+
+## Tujuan dan batas
+
+Nilai S01–S06 dengan aplikasi, Supabase, OpenAI, worker, dan tiga rekaman Bahasa Indonesia yang penggunaannya diizinkan. Ikuti [prosedur dan lembar hasil](../manual-acceptance.md). Status sekarang **BELUM DINILAI**; plan ini tidak menyatakan integrasi atau kualitas sudah lulus.
+
+Koordinator Orca bertanggung jawab atas urutan, bukti, dan keputusan. Pekerja dapat menyiapkan lingkungan uji, memeriksa isolasi akses, menghitung WER, atau meninjau dukungan notulen sebagai tugas terpisah setelah data dan akses tersedia. Satu pekerja hanya menerima satu cakupan tugas dan kepemilikan file yang jelas. Jangan menyalin audio/transkrip nyata, token, atau rahasia ke prompt, log, Git, fixture, atau laporan publik.
+
+## Gerbang awal
+
+- [ ] Catat commit yang diuji, lingkungan, tanggal, reviewer, dan lokasi bukti privat. Pastikan proyek Supabase uji, migrasi, dua akun uji, kredensial OpenAI, serta web dan worker siap; jangan tulis nilai rahasia dalam dokumen.
+- [ ] Pastikan izin penggunaan tiga rekaman dan transkrip acuan manual tersedia sesuai `docs/manual-acceptance.md`. Jika akses, izin, atau layanan belum tersedia, catat `TERHALANG` beserta alasannya; jangan membuat hasil uji palsu.
+
+## Pengujian dan pencatatan
+
+- [ ] Jalankan S01–S06 sesuai prosedur, termasuk WER pada rekaman bersih 5–15 menit, tiga jenis audio, pemeriksaan kutipan notulen, isolasi dua akun, kegagalan/retry, dan persistensi edit.
+- [ ] Isi status `LULUS`, `GAGAL`, atau `TERHALANG` untuk setiap kriteria di `docs/manual-acceptance.md`, dengan tanggal/reviewer, ringkasan hasil, dan referensi bukti privat. Catat metrik WER dan temuan tanpa memuat audio atau transkrip ke repo.
+- [ ] Untuk setiap kegagalan, tulis reproduksi dan ID backlog asal. Jika perlu perbaikan kode, tambahkan ID tersebut ke plan aktif sebelum dispatch pekerja, lalu ulangi kriteria terdampak setelah perbaikan.
+- [ ] Koordinator memeriksa bukti hasil pekerja, menjalankan validasi relevan, dan melaporkan kriteria yang lulus, gagal, atau terhalang. B0.9 hanya dinyatakan telah **dinilai** bila seluruh S01–S06 benar-benar diuji dengan hasil berbukti `LULUS` atau `GAGAL`; `TERHALANG` berarti penilaian masih menunggu. Penilaian tidak otomatis berarti semuanya lulus.
+
+## Gerbang ke plan berikutnya
+
+Plan B1.5–B1.12 boleh diaktifkan hanya setelah seluruh S01–S06 benar-benar diuji dan hasil B0.9 dicatat tanpa status `TERHALANG`. Bila ada hasil `GAGAL`, koordinator mencatat rencana penyelesaiannya; jangan membuka pemrosesan data kesehatan nyata atau mengklaim MVP lulus. Persetujuan domain dan pilot tetap mengikuti gerbang B1.5 serta B1.12.

@@ -2,7 +2,7 @@
 
 ## Keputusan inti
 
-YeziMimo adalah aplikasi web pemrosesan **setelah rapat**. Audio dapat berasal dari mikrofon browser atau unggahan file. Rapat tidak berlangsung di YeziMimo. Ralphex adalah alat implementasi lokal, bukan layanan yang dipakai pengguna aplikasi.
+YeziMimo adalah aplikasi web pemrosesan **setelah percakapan**. MVP saat ini menerima rekaman rapat umum dari mikrofon browser atau unggahan file. Roadmap memperluasnya ke rapat tim kesehatan dan konsultasi pasien–dokter, dengan alur serta kontrol terpisah. Rapat/konsultasi tetap berlangsung di luar YeziMimo. Orca mengoordinasikan agen implementasi lokal, bukan layanan yang dipakai pengguna aplikasi.
 
 ## Diagram konteks
 
@@ -19,6 +19,35 @@ flowchart LR
     K --> L[OpenAI text model]
     K --> D
 ```
+
+Diagram di atas menggambarkan implementasi MVP sekarang. Target roadmap mengganti jalur audio eksternal dengan layanan ASR privat yang dioperasikan proyek. Audio tidak dikirim ke API speech-to-text pihak ketiga. Model teks pembuat notulen adalah pemrosesan terpisah; saat ini MVP masih memakai OpenAI API untuk langkah tersebut.
+
+## Arsitektur target ASR mandiri
+
+```mermaid
+flowchart LR
+    U[Pengguna] --> W[Next.js web app]
+    W --> S[Supabase private Storage]
+    W --> J[(PostgreSQL job)]
+    K[Node worker] --> J
+    K --> S
+    K --> A[ASR service privat]
+    G[Kamus istilah per profil] --> A
+    A --> M[Model ASR open-source fine-tuned]
+    M --> A
+    A --> K
+    K --> D[(Transkrip mentah dan status)]
+    K --> N[Model teks untuk draf notulen]
+    N --> D
+    C[Dataset berizin dan anotasi ahli] --> T[Pipeline Python/PyTorch]
+    T --> M
+```
+
+Target ini belum diimplementasikan. Node worker tetap mengelola antrean dan mengirim audio ke endpoint ASR yang hanya dapat dijangkau lewat jaringan privat. Pipeline training/evaluasi terpisah memakai Python/PyTorch dan korpus yang hak serta izinnya dapat dibuktikan. Pilihan model dasar, teknik fine-tuning, serving, akselerator, dan lisensi ditentukan pada B1.6 setelah benchmark, bukan diasumsikan dari model API yang sekarang.
+
+Kamus domain dan adaptasi istilah berjalan di dalam pipeline ASR yang di-host sendiri. Raw transcript tetap immutable; transkrip terkoreksi dan kandidat istilah disimpan terpisah. ASR tidak boleh diam-diam beralih ke API transkripsi eksternal bila service internal gagal.
+
+MVP masih mengirim transkrip ke OpenAI Notes API. Sebelum data konsultasi atau rapat kesehatan nyata diproses, B1.5 harus memutuskan apakah model teks eksternal memenuhi kebutuhan alur tersebut atau harus diganti dengan model teks self-hosted/penyedia yang telah disetujui. Self-hosting audio ASR tidak berarti transkrip tetap berada di dalam infrastruktur proyek.
 
 ## Alur data
 
@@ -55,12 +84,13 @@ sequenceDiagram
 | Tampilan | Tailwind CSS | UI responsif dengan setup sederhana. |
 | Perekaman | `getUserMedia()` + `MediaRecorder` | API browser untuk mikrofon; perlu izin dan HTTPS/localhost. |
 | Akun/data/file | Supabase Auth + PostgreSQL + private Storage | Satu layanan untuk akun, data, dan audio; RLS membatasi akses per pemilik. |
-| Transkripsi | OpenAI File Transcription API, model `gpt-transcribe` | Memproses rekaman lengkap dalam bahasa aslinya. Batas unggahan API 25 MB. |
+| Transkripsi MVP saat ini | OpenAI File Transcription API, model `gpt-transcribe` | Implementasi yang sudah ada; memproses rekaman lengkap, batas API 25 MB. Akan diganti setelah DX02 selesai. |
+| Transkripsi target | Layanan ASR privat dengan model open-source yang di-host dan di-fine-tune sendiri | Menghindari pengiriman audio ke API speech-to-text pihak ketiga; pilihan model, lisensi, dataset, serving, dan compute harus lulus benchmark B1.6–B1.8. |
 | Notulen | OpenAI Responses API + Structured Outputs, model `gpt-5.4-mini` | Menghasilkan struktur JSON yang konsisten untuk ringkasan, keputusan, dan tindak lanjut. |
 | Unggah audio | Supabase signed upload URL; TUS (`tus-js-client`) untuk file >6 MB | File besar dapat dilanjutkan dan tidak melewati server Next.js; otorisasi object tetap diperiksa Storage. |
 | Pekerjaan lama | Node.js worker + tabel jobs di PostgreSQL | Pemrosesan AI tidak menahan request web; status dan percobaan ulang tersimpan. |
 
-Model transkripsi atau teks dapat diganti lewat konfigurasi server tanpa mengubah UI. Label pembicara, jika nanti diperlukan, memakai model transkripsi khusus yang menyediakan diarization.
+Model teks MVP dapat diganti lewat konfigurasi server tanpa mengubah UI. ASR mandiri menjadi target terpisah dengan lifecycle dataset, fine-tuning, evaluasi, versioning, serving, dan rollback. Label pembicara, jika diperlukan, harus dipilih/evaluasi sebagai kemampuan model mandiri atau komponen privat; jangan menyimpulkan identitas orang dari suara.
 
 ## Model data awal
 
@@ -69,6 +99,8 @@ Model transkripsi atau teks dapat diganti lewat konfigurasi server tanpa menguba
 | `meetings` | `id`, `owner_id`, `title`, `meeting_date`, `status`, `audio_path`, `audio_mime`, `audio_size`, `raw_transcript`, `edited_transcript`, `notes_json`, `notes_needs_regeneration`, `error_code`, `created_at`, `updated_at` | Status: `queued`, `transcribing`, `summarizing`, `ready`, `failed`; pemilik hanya mengakses barisnya. Audio dibatasi 25 MB. |
 | `jobs` | `id`, `meeting_id`, `kind`, `status`, `attempts`, `lease_until`, `lease_token`, `last_error`, `created_at`, `updated_at` | Jenis: `transcribe`, `summarize`; status: `queued`, `processing`, `completed`, `failed`. Satu job aktif per jenis pekerjaan dan rapat. `lease_token` menolak hasil worker lama setelah job diklaim ulang. |
 | `pending_audio_deletions` | `owner_id`, `meeting_id`, `delete_after`, `created_at` | Antrean privat tanpa foreign key ke rapat agar tetap ada setelah cascade; hanya `service_role` worker dapat membaca dan menghapus tugas yang lewat waktu tunggu. |
+
+Skema MVP hanya mendukung pemilik tunggal (`owner_id`) dan rapat. Jangan memakai struktur ini begitu saja untuk catatan konsultasi atau akses tim kesehatan. B1.5 perlu menetapkan batas workspace/organisasi, peran yang boleh melihat rekaman/transkrip, hubungan pasien dan tenaga kesehatan dengan catatan, audit akses, dan retensi sebelum menambahkan tabel atau migrasi domain.
 
 Migrasi `supabase/migrations/20261009000000_meetings_and_jobs.sql` mengaktifkan RLS untuk tabel dan bucket private `meeting-audio` (maksimum 25 MB). Jalur object audio B0.4 adalah `{owner_id}/{meeting_id}/audio`. Policy Storage mensyaratkan segmen pertama sama dengan pengguna terautentikasi dan rapat pada segmen kedua dimiliki pengguna itu. Pemilik dapat membuat rapat dengan `owner_id`, judul, dan tanggal; kolom judul/tanggal dapat diubah oleh pemilik. Kolom status, audio, transkrip, notulen, dan error tidak dapat ditulis langsung oleh pengguna. Pengguna hanya dapat membaca job milik sendiri; pembuatan job dilakukan melalui RPC server dan trigger tepercaya. Migrasi `supabase/migrations/20261009120000_finalize_audio_upload.sql` menambahkan RPC `finalize_meeting_audio`, yang mengunci baris rapat dan mengaitkan metadata serta satu job transkripsi dalam transaksi yang sama; pemanggilan ulang untuk object yang sama tidak membuat job kedua. Migrasi `supabase/migrations/20261009130000_transcription_worker.sql` menambahkan klaim atomik, pembaruan lease, serta penyelesaian dan kegagalan job transkripsi; RPC worker hanya dapat dipanggil oleh `service_role`. Migrasi `supabase/migrations/20261009160000_restrict_client_job_enqueue.sql` menghapus izin insert dan policy job klien agar retry tetap berada di jalur server yang terkendali. Migrasi `supabase/migrations/20261009180000_retry_transcription.sql` menambahkan retry transkripsi owner-scoped yang mengatur ulang job gagal atau menggunakan kembali job aktif tanpa membuat duplikat. Migrasi `supabase/migrations/20261009190000_deferred_audio_cleanup.sql` menambahkan tabel antrean RLS `pending_audio_deletions` dan RPC `delete_meeting_and_schedule_audio_cleanup`; RPC mengunci rapat milik pemanggil, menjadwalkan pembersihan ulang path kanonis 27 jam kemudian, lalu menghapus rapat secara atomik. Migrasi ini juga mencabut izin hapus rapat langsung agar klien memakai RPC tersebut.
 
@@ -99,6 +131,7 @@ Migrasi `supabase/migrations/20261009140000_structured_meeting_notes.sql` membua
 - Sebelum job dibuat, server mengunduh object hanya melalui akses pemilik dan memeriksa ukuran aktual serta format konten. Pemeriksaan WAV memerlukan chunk audio `fmt `; MP4/WebM harus memiliki trek audio dan tidak boleh memiliki trek video. Setelah verifikasi server memanggil RPC atomik. Jika browser terputus setelah object selesai diunggah, halaman detail mencoba menyelesaikan metadata/job saat dibuka lagi. Sesi TUS yang tidak selesai dikelola Storage dan kedaluwarsa sesuai retensi provider.
 - Server Actions memeriksa sesi terverifikasi dan kepemilikan sebelum mengubah data rapat. Route Handlers unggah memeriksa sesi dan kepemilikan sebelum menerbitkan token, membaca atau membersihkan object, dan menyimpan metadata; RLS tetap menjadi batas otorisasi akhir.
 - Worker memakai kredensial service role server untuk membaca file privat dan memanggil RPC job. Ia memverifikasi jalur object cocok dengan pemilik dan rapat yang diklaim. Log berisi ID/status, bukan audio, transkrip, detail provider, atau kunci.
+- Target domain menambahkan service ASR privat dan pipeline model. Dataset kesehatan tidak boleh masuk repo/log dan memerlukan pemeriksaan hak, izin, akses, retensi, serta penghapusan. Model ASR self-hosted tidak dengan sendirinya menyelesaikan kewajiban atas pemrosesan data.
 - Retry job transkripsi hanya tersedia untuk pemilik rapat yang gagal dengan `transcription_failed` dan memiliki audio; RPC mereset job gagal secara atomik atau mengembalikan sukses tanpa perubahan jika retry itu sudah aktif.
 - Hapus rapat menghapus object pada path audio kanonis melalui sesi pemilik, lalu RPC owner-scoped menghapus rapat dan jobs/hasil melalui cascade serta menyimpan tugas pembersihan tertunda dalam transaksi yang sama. Pembersihan worker berjalan ulang setelah 27 jam, melewati masa berlaku token unggah (2 jam) ditambah masa sesi TUS (maksimum 24 jam). Jika pembersihan awal atau transaksi gagal, rapat tetap tersedia dan pengguna dapat mencoba lagi. Worker mempertahankan tugas tertunda jika Storage atau database belum dapat dihubungi. UI mengingatkan pengguna agar memiliki persetujuan peserta sebelum merekam.
 
@@ -128,8 +161,9 @@ OPENAI_NOTES_MODEL=gpt-5.4-mini
 
 ## Referensi teknis
 
-- [Ralphex dan format plan](https://github.com/umputun/ralphex#plan-file-format)
+- [Plan aktif dan aturan orkestrasi Orca](plans/README.md)
 - [Next.js Route Handlers](https://nextjs.org/docs/app/getting-started/route-handlers)
 - [MDN `getUserMedia()`](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia) dan [MediaRecorder](https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder)
 - [OpenAI File Transcription](https://developers.openai.com/api/docs/guides/speech-to-text), [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs), dan [model GPT-5.4 Mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
+- [Roadmap ASR mandiri](asr-roadmap.md), [perluasan domain kesehatan](domain-expansion.md), dan [UU Pelindungan Data Pribadi](https://peraturan.bpk.go.id/Details/229798/uu-no-27-)
 - [Supabase Auth dengan Next.js](https://supabase.com/docs/guides/auth/quickstarts/nextjs), [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), dan [resumable uploads](https://supabase.com/docs/guides/storage/uploads/resumable-uploads)

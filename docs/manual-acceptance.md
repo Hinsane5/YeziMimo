@@ -79,3 +79,25 @@ Isi tabel ini setelah pengujian; gunakan `LULUS`, `GAGAL`, atau `TERHALANG`, tan
 | Kurang jernih | BELUM | — | Kurang jernih | — | — | — |
 
 Setelah semua hasil dicatat, simpulkan kriteria yang lulus, gagal, atau terhalang. B0.9 hanya boleh diperbarui berdasarkan bukti pengujian aktual; hasil yang gagal tetap harus dilaporkan apa adanya.
+
+## Gerbang penerimaan roadmap DX (belum dapat dijalankan)
+
+Bagian ini baru dipakai setelah backlog B1.5–B1.12 diimplementasikan. Jangan memakai rekaman pasien nyata untuk uji fitur roadmap tanpa persetujuan dan tinjauan yang ditetapkan pada [domain-expansion.md](domain-expansion.md). Gunakan audio sintetis/terde-identifikasi sampai pilot disetujui.
+
+### ASR self-hosted dan istilah khusus
+
+1. Catat versi model, checkpoint, dataset, konfigurasi, perangkat komputasi, dan commit aplikasi yang diuji. Pastikan alur audio hanya menuju ASR service privat dan tidak melakukan fallback ke API speech-to-text eksternal.
+2. Siapkan acuan transkrip serta daftar istilah domain yang benar-benar diucapkan, sebelum melihat hasil model. Reviewer profesional mengesahkan ejaan baku dan variasi lisan.
+3. Ukur WER/CER, term recall, substitusi, penghapusan, dan false insertion secara terpisah untuk rapat umum, rapat tim kesehatan, dan konsultasi pasien–dokter. Kelompokkan juga hasil menurut noise, aksen, dan code-switching.
+4. Uji contoh ketika istilah ada di kamus tetapi tidak diucapkan. Pastikan istilah tersebut tidak dimasukkan; kandidat yang tak pasti perlu ditinjau manusia.
+5. Pastikan transkrip raw tetap utuh setelah istilah diterima, diedit, atau ditolak; revisi dan provenance model/kamus tetap dapat dibedakan.
+6. Ukur latensi, penggunaan memori/VRAM, biaya compute, throughput, error service, retry, dan rollback checkpoint.
+
+### Profil rapat dan konsultasi
+
+1. Minta dokter meninjau hasil contoh dan template sebelum pilot. Periksa atribusi ucapan, kutipan sumber, kelengkapan yang memang disebut, serta tidak adanya diagnosis atau rekomendasi terapi yang dibuat model.
+2. Untuk konsultasi, uji bahwa informasi pasien dan tenaga kesehatan diberi atribusi yang benar dan akses catatan sesuai peran yang disetujui.
+3. Tinjau consent/pemberitahuan, tujuan, retensi, penghapusan, akses organisasi, pemroses/vendor, transfer data, dan alur insiden sebelum memproses data nyata.
+4. Catat hasil rapat profesional dan konsultasi pasien–dokter secara terpisah. Jangan menganggap satu alur siap karena alur lainnya lulus.
+
+Template hasil dan gate go/no-go ada di [domain-expansion.md](domain-expansion.md) dan [asr-roadmap.md](asr-roadmap.md). Ambang metrik ditetapkan sebelum benchmark bersama reviewer; hasil model bukan bukti kepatuhan.
