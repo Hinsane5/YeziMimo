@@ -138,9 +138,12 @@ test("PostgreSQL job RPCs enforce idempotency, exclusive claims, leases, retries
     assert.equal(retryTranscriptionAsOtherOwner.split("\n").at(-1), "f");
     const retryTranscriptionAsOwner = await query(`select pg_catalog.set_config('request.jwt.claim.sub', '${ownerId}', false); select public.retry_meeting_transcription('${retryMeetingId}')`);
     assert.equal(retryTranscriptionAsOwner.split("\n").at(-1), "t");
-    assert.equal(await query(`select public.retry_meeting_transcription('${retryMeetingId}')`), "t", "repeated retry requests must reuse the active job");
+    const repeatedRetryAsOwner = await query(`select pg_catalog.set_config('request.jwt.claim.sub', '${ownerId}', false); select public.retry_meeting_transcription('${retryMeetingId}')`);
+    assert.equal(repeatedRetryAsOwner.split("\n").at(-1), "t", "repeated retry requests must reuse the active job");
     assert.equal(await query(`select status || ':' || attempts from public.jobs where meeting_id = '${retryMeetingId}' and kind = 'transcribe'`), "queued:0");
     assert.equal(await query(`select count(*) from public.jobs where meeting_id = '${retryMeetingId}' and kind = 'transcribe' and status in ('queued', 'processing')`), "1");
+    // Keep the verified retry from consuming the later shutdown-release fixture's worker claim.
+    await query(`update public.jobs set status = 'completed' where meeting_id = '${retryMeetingId}' and kind = 'transcribe'`);
     assert.equal(await query("select has_function_privilege('anon', 'public.retry_meeting_transcription(uuid)', 'EXECUTE')"), "f");
 
     const [summaryJobId, summaryToken] = (await query(claimSql("claim_summarization_job"))).split(":");
