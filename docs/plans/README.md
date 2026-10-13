@@ -1,6 +1,6 @@
 # Urutan plan Orca
 
-**Plan aktif:** [Penerimaan MVP B0.9](active-mvp-acceptance.md). Hanya ID B0.9 yang boleh dikerjakan saat ini. Plan [domain kesehatan dan ASR mandiri](04-healthcare-and-self-hosted-asr.md) masih antre; jangan mulai B1.5–B1.12 sebelum S01–S06 benar-benar diuji, hasilnya dicatat, dan tidak ada kriteria `TERHALANG`.
+**Plan aktif:** [Penerimaan MVP B0.9](active-mvp-acceptance.md). Cakupan aktif adalah B0.9 serta temuan B0.7 dan B0.8 yang telah ditambahkan ke plan itu pada 2026-10-13 dan kini telah diperbaiki secara lokal. Gerbang penerimaan B0.9 masih `TERHALANG`. Plan [domain kesehatan dan ASR mandiri](04-healthcare-and-self-hosted-asr.md) masih antre; jangan mulai B1.5–B1.12 sebelum S01–S06 benar-benar diuji, hasilnya dicatat, dan tidak ada kriteria `TERHALANG`.
 
 Plan di `completed/` adalah riwayat implementasi MVP, bukan pekerjaan yang boleh dibuka ulang tanpa memperbarui plan aktif. Checkbox plan aktif diperbarui koordinator Orca berdasarkan bukti pekerjaan, termasuk hasil uji yang gagal atau terhalang. Checklist yang sudah dicentang pada plan lama tidak membuktikan integrasi B0.9 lulus.
 
