@@ -82,8 +82,9 @@ Terapkan seluruh berkas berikut satu per satu dan sesuai urutan melalui SQL Edit
 7. `supabase/migrations/20261009170000_meeting_edits_and_export.sql`
 8. `supabase/migrations/20261009180000_retry_transcription.sql`
 9. `supabase/migrations/20261009190000_deferred_audio_cleanup.sql`
+10. `supabase/migrations/20261009200000_fix_meeting_edit_jsonb.sql`
 
-Migrasi pertama membuat tabel, RLS, dan bucket `meeting-audio` yang private dengan batas 25 MB. Migrasi selanjutnya menambahkan finalisasi unggahan, pemrosesan transkripsi/notulen, retry worker, edit tersimpan, ekspor, retry transkripsi owner-scoped, dan antrean pembersihan audio tertunda yang hanya dapat dibaca worker. Jalankan setiap migrasi hanya sekali pada database proyek; jangan melewati urutan. Object audio memakai jalur `{user_id}/{meeting_id}/audio`, dan Storage policy memeriksa kepemilikan rapat.
+Migrasi pertama membuat tabel, RLS, dan bucket `meeting-audio` yang private dengan batas 25 MB. Migrasi selanjutnya menambahkan finalisasi unggahan, pemrosesan transkripsi/notulen, retry worker, edit tersimpan, ekspor, retry transkripsi owner-scoped, dan antrean pembersihan audio tertunda yang hanya dapat dibaca worker. Migrasi kesepuluh memperbaiki validasi kunci JSONB pada `save_meeting_edits` untuk proyek yang sudah menerapkan migrasi ketujuh; instalasi baru tetap menerapkan kesepuluh migrasi sesuai urutan. Terapkan migrasi yang belum dijalankan satu kali dan jangan melewati urutan. Object audio memakai jalur `{user_id}/{meeting_id}/audio`, dan Storage policy memeriksa kepemilikan rapat.
 
 Di detail rapat, pilih/rekam dan dengarkan audio sebelum menekan “Unggah audio ke rapat”. File hingga 6 MB memakai signed upload biasa; file yang lebih besar memakai resumable TUS langsung ke Storage. Server memeriksa sesi dan kepemilikan saat menyiapkan unggahan, memeriksa batas ukuran dan format pada metadata serta konten setelah object ada, termasuk menolak container MP4/WebM dengan trek video, lalu menyimpan metadata dan job dalam satu RPC idempoten. Koneksi Supabase sungguhan dan unggahan belum diverifikasi tanpa kredensial proyek.
 
