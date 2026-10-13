@@ -58,7 +58,7 @@ Pengecekan assignment tidak membuktikan nilai valid, bukan placeholder, milik pr
 ## Langkah untuk menjalankan penerimaan langsung
 
 1. Koordinator menetapkan komit yang diuji, reviewer, tanggal, serta lokasi privat untuk bukti. Jangan menyimpan audio, transkrip acuan, token, atau rahasia ke repositori.
-2. Siapkan proyek Supabase khusus uji. Terapkan sembilan migrasi secara berurutan sesuai bagian *Menyiapkan skema Supabase* di [README](../../README.md), lalu pastikan bucket `meeting-audio` private dan kebijakan RLS/Storage aktif.
+2. Siapkan proyek Supabase khusus uji. Terapkan seluruh migrasi yang tercantum saat pelaksanaan di bagian *Menyiapkan skema Supabase* pada [README](../../README.md), lalu pastikan bucket `meeting-audio` private dan kebijakan RLS/Storage aktif. Audit ini menghitung sembilan berkas pada commit dasarnya; migrasi kesepuluh B0.7 ditambahkan setelah audit.
 3. Buat dua akun Auth uji pada proyek tersebut. Verifikasi login masing-masing sebelum S04; jangan gunakan akun atau data produksi.
 4. Isi konfigurasi Supabase dan OpenAI uji melalui secret store atau `.env.local` yang diabaikan Git. Pastikan variabel worker tidak kosong tanpa pernah menyalin nilainya ke terminal bersama, log, atau dokumen. Konfirmasi koneksi layanan tanpa memulai job pemrosesan terlebih dahulu.
 5. Siapkan tiga rekaman Bahasa Indonesia yang penggunaannya diizinkan: bersih (5–15 menit dan maksimal 25 MB untuk WER S02), multi-pembicara, dan kurang jernih. Buat transkrip acuan secara manual sebelum melihat hasil aplikasi. Catat metadata dan referensi izin di lokasi privat yang disetujui.

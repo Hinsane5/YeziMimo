@@ -17,6 +17,7 @@ const migrationFiles = [
   "20261009170000_meeting_edits_and_export.sql",
   "20261009180000_retry_transcription.sql",
   "20261009190000_deferred_audio_cleanup.sql",
+  "20261009200000_fix_meeting_edit_jsonb.sql",
 ];
 
 const bootstrapSql = `

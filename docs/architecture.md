@@ -122,6 +122,8 @@ Semua properti wajib ada; array boleh kosong. Sebelum disimpan, worker memeriksa
 
 Migrasi `supabase/migrations/20261009170000_meeting_edits_and_export.sql` menambahkan `notes_needs_regeneration` dan RPC `save_meeting_edits`. RPC menggunakan `auth.uid()` untuk memastikan rapat dimiliki pengguna dan menyimpan transkrip atau notulen tanpa membuka izin update langsung pada kolom hasil. Jika transkrip berubah setelah notulen tersedia, penanda tetap aktif dan notulen yang telah diedit tidak ditimpa. Jika pengguna mengedit transkrip sebelum worker membuat notulen, trigger menandai hasil berdasarkan transkrip mentah sebagai perlu ditinjau. Ekspor membaca rapat dengan pemeriksaan pemilik yang sama dan menghasilkan Markdown atau teks UTF-8 dari data tersimpan.
 
+Migrasi `supabase/migrations/20261009200000_fix_meeting_edit_jsonb.sql` memperbarui RPC edit pada proyek yang sudah menerapkan migrasi B0.7 sebelumnya. Definisi fungsi yang baru memakai penghitungan kunci JSONB yang tersedia di PostgreSQL untuk mempertahankan bentuk notulen tepat, tanpa mengubah izin atau transkrip mentah. Instalasi baru menjalankan semua migrasi berurutan; proyek yang sudah ada perlu menerapkan migrasi tambahan ini.
+
 Migrasi `supabase/migrations/20261009140000_structured_meeting_notes.sql` membuat job ringkasan dalam transaksi yang menyimpan transkrip, mengantrekan transkrip B0.5 yang telah ada, menambah klaim ber-lease dan penyimpanan idempoten untuk tahap ringkasan, serta menyimpan hanya kode aman `summary_failed` setelah tiga percobaan gagal. Kegagalan ringkasan tidak menghapus transkrip. Pemilik dapat mengantrekan ulang draf melalui RPC yang memeriksa `auth.uid()`, status gagal, dan kepemilikan rapat.
 
 ## Keamanan dan privasi
