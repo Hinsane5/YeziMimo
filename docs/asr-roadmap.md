@@ -4,7 +4,7 @@
 
 Kode MVP sekarang menggunakan OpenAI File Transcription API. Roadmap menggantinya dengan layanan Automatic Speech Recognition (ASR) yang dioperasikan YeziMimo, berbasis model open-source yang di-host dan di-fine-tune sendiri. Audio tidak akan dikirim ke API speech-to-text pihak ketiga pada arsitektur target.
 
-Pilihan model dasar, lisensi, teknik fine-tuning/adaptasi istilah, kebutuhan GPU, dan bentuk serving belum diputuskan. Bandingkan kandidat dalam B1.6 menggunakan benchmark berizin sebelum memilih. Rencana ini tidak mengasumsikan kita melatih seluruh model dari bobot awal.
+Pengguna memilih `Qwen/Qwen3-ASR-0.6B` **model dasar** untuk uji lokal awal setelah checkpoint fine-tuned menurunkan hasil pada uji MEDISCO. Ini belum menyelesaikan pemilihan formal B1.6: lisensi, pembanding model, teknik adaptasi istilah, kebutuhan GPU, dan bentuk serving masih perlu dibuktikan sesuai acceptance criteria. Rencana ini tidak mengasumsikan kita melatih seluruh model dari bobot awal. Bukti eksperimen dan artefak lokal ada di [persiapan uji Qwen dasar](asr-base-local-trial.md).
 
 Model teks untuk menghasilkan ringkasan/notulen adalah alur yang berbeda. MVP saat ini mengirim transkrip ke OpenAI Notes API. Sebelum data kesehatan nyata digunakan, B1.5 harus menentukan apakah alur teks eksternal ini boleh dipakai, perlu diganti dengan model teks self-hosted, atau memerlukan konfigurasi/kontrak khusus. Self-hosting ASR saja tidak berarti seluruh data rapat tetap berada di infrastruktur YeziMimo.
 
@@ -15,7 +15,7 @@ flowchart LR
     A[Audio berizin] --> S[Supabase private Storage]
     S --> W[Node worker]
     W --> P[ASR service privat]
-    P --> M[Model ASR open-source fine-tuned]
+    P --> M[Model ASR open-source terpilih]
     G[Kamus istilah terkurasi] --> P
     P --> T[Transkrip mentah + segmen/confidence bila didukung]
     T --> W

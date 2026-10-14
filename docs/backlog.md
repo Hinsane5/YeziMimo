@@ -19,6 +19,8 @@ Urutan B0 adalah MVP. Nomor menunjukkan urutan dan dependensi, bukan status. Kri
 
 Pekerjaan DX belum diimplementasikan dan tidak mengubah status B0.0–B0.9. B0.9 perlu dinilai dahulu. ASR target adalah model open-source yang di-host dan di-fine-tune sendiri; MVP saat ini masih menggunakan API speech-to-text eksternal sampai migrasi ASR selesai dan diterima.
 
+Catatan eksperimen 2026-10-14: pengguna memilih model dasar Qwen3-ASR-0.6B untuk uji lokal awal karena checkpoint fine-tuned memburuk pada MEDISCO/test. Ini [persiapan B1.6/B1.8](asr-base-local-trial.md), bukan implementasi atau penerimaan ID tersebut; dependensi dan status backlog di bawah tidak berubah.
+
 | ID | Pekerjaan | Hasil yang dapat diperiksa | Dependensi | Plan |
 | --- | --- | --- | --- | --- |
 | B1.0 | Label pembicara otomatis | Label dan segmen pembicara dapat ditinjau pada contoh multi pembicara | MVP stabil | TBD |

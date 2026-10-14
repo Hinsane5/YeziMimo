@@ -8,6 +8,8 @@ Plan ini menjalankan backlog domain kesehatan setelah penerimaan MVP B0.9 dinila
 
 Ruang lingkupnya hanya kesehatan: rapat tim kesehatan dan konsultasi pasien–dokter sebagai alur terpisah. Tidak ada fitur hukum. Keputusan ASR adalah memakai model open-source yang di-host dan di-fine-tune sendiri, bukan melatih model dasar dari bobot acak. Model, lisensi, dataset, kebutuhan compute, dan cara serving tetap harus dibuktikan melalui B1.6.
 
+**Persiapan, belum dispatch:** pengguna memilih model dasar Qwen3-ASR-0.6B untuk uji lokal awal setelah checkpoint fine-tuned menurunkan WER pada MEDISCO/test. Bukti, artefak SSD, dan paket tugas ada di [catatan uji lokal](../asr-base-local-trial.md). Pilihan eksperimen ini tidak melewati gerbang B0.9, tidak menutup benchmark pembanding B1.6, dan tidak menyatakan model sudah tersambung ke aplikasi.
+
 Kode MVP saat ini masih mengirim audio ke OpenAI File Transcription API dan transkrip ke OpenAI Notes API. B1.8 mengganti jalur audio dengan ASR privat dan tidak boleh menambahkan fallback speech-to-text eksternal. B1.5 harus menetapkan alur teks untuk notulen sebelum transkrip kesehatan dikirim ke model teks eksternal. Bila keputusan atau persetujuan yang diperlukan belum tersedia, batasi profil kesehatan pada data sintetis/berizin yang disetujui dan jangan membuka pemrosesan data pasien nyata.
 
 Jangan masukkan audio, transkrip, identitas, atau dataset pasien ke Git, fixture, log, atau laporan publik. Transkrip ASR mentah harus tetap immutable dan terpisah dari koreksi pengguna. Semua notulen adalah draf untuk ditinjau tenaga kesehatan; jangan menghasilkan diagnosis/terapi, mengisi informasi yang tidak disebut, atau menyebut keluaran sebagai rekam medis resmi.

@@ -33,7 +33,7 @@ flowchart LR
     K --> S
     K --> A[ASR service privat]
     G[Kamus istilah per profil] --> A
-    A --> M[Model ASR open-source fine-tuned]
+    A --> M[Model ASR open-source terpilih]
     M --> A
     A --> K
     K --> D[(Transkrip mentah dan status)]
@@ -43,7 +43,7 @@ flowchart LR
     T --> M
 ```
 
-Target ini belum diimplementasikan. Node worker tetap mengelola antrean dan mengirim audio ke endpoint ASR yang hanya dapat dijangkau lewat jaringan privat. Pipeline training/evaluasi terpisah memakai Python/PyTorch dan korpus yang hak serta izinnya dapat dibuktikan. Pilihan model dasar, teknik fine-tuning, serving, akselerator, dan lisensi ditentukan pada B1.6 setelah benchmark, bukan diasumsikan dari model API yang sekarang.
+Target ini belum diimplementasikan. Node worker tetap mengelola antrean dan mengirim audio ke endpoint ASR yang hanya dapat dijangkau lewat jaringan privat. Pipeline training/evaluasi terpisah memakai Python/PyTorch dan korpus yang hak serta izinnya dapat dibuktikan. Qwen3-ASR-0.6B dasar dipilih pengguna untuk uji lokal awal karena mengungguli checkpoint fine-tuned pada eksperimen MEDISCO, tetapi seleksi resmi model, serving, akselerator, dan lisensi tetap menunggu B1.6. Lihat [persiapan uji lokal](asr-base-local-trial.md). Diagram target tidak menggambarkan kode MVP yang sedang berjalan.
 
 Kamus domain dan adaptasi istilah berjalan di dalam pipeline ASR yang di-host sendiri. Raw transcript tetap immutable; transkrip terkoreksi dan kandidat istilah disimpan terpisah. ASR tidak boleh diam-diam beralih ke API transkripsi eksternal bila service internal gagal.
 
@@ -85,7 +85,7 @@ sequenceDiagram
 | Perekaman | `getUserMedia()` + `MediaRecorder` | API browser untuk mikrofon; perlu izin dan HTTPS/localhost. |
 | Akun/data/file | Supabase Auth + PostgreSQL + private Storage | Satu layanan untuk akun, data, dan audio; RLS membatasi akses per pemilik. |
 | Transkripsi MVP saat ini | OpenAI File Transcription API, model `gpt-transcribe` | Implementasi yang sudah ada; memproses rekaman lengkap, batas API 25 MB. Akan diganti setelah DX02 selesai. |
-| Transkripsi target | Layanan ASR privat dengan model open-source yang di-host dan di-fine-tune sendiri | Menghindari pengiriman audio ke API speech-to-text pihak ketiga; pilihan model, lisensi, dataset, serving, dan compute harus lulus benchmark B1.6–B1.8. |
+| Transkripsi target | Layanan ASR privat dengan model open-source yang di-host sendiri dan diadaptasi bila terbukti bermanfaat | Menghindari pengiriman audio ke API speech-to-text pihak ketiga; Qwen3-ASR-0.6B dasar adalah kandidat uji awal, sedangkan pilihan final, lisensi, dataset, serving, dan compute harus lulus B1.6–B1.8. |
 | Notulen | OpenAI Responses API + Structured Outputs, model `gpt-5.4-mini` | Menghasilkan struktur JSON yang konsisten untuk ringkasan, keputusan, dan tindak lanjut. |
 | Unggah audio | Supabase signed upload URL; TUS (`tus-js-client`) untuk file >6 MB | File besar dapat dilanjutkan dan tidak melewati server Next.js; otorisasi object tetap diperiksa Storage. |
 | Pekerjaan lama | Node.js worker + tabel jobs di PostgreSQL | Pemrosesan AI tidak menahan request web; status dan percobaan ulang tersimpan. |

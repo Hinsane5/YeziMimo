@@ -19,6 +19,7 @@ YeziMimo adalah aplikasi web untuk mengubah rekaman percakapan menjadi transkrip
 | [Verifikasi manual](docs/manual-acceptance.md) | Prosedur penerimaan S01–S06 dan template pencatatan hasil |
 | [Perluasan domain](docs/domain-expansion.md) | Cakupan rapat kesehatan dan konsultasi pasien–dokter, istilah medis, serta gerbang privasi |
 | [Roadmap ASR mandiri](docs/asr-roadmap.md) | Target model ASR open-source self-hosted, dataset, fine-tuning, evaluasi, dan infrastruktur |
+| [Persiapan uji Qwen dasar](docs/asr-base-local-trial.md) | Artefak SSD, hasil eksperimen, gerbang integrasi, dan paket tugas Orca |
 | [AGENTS.md](AGENTS.md) | Aturan kerja untuk coding agent |
 
 ## Stack yang dipilih
@@ -32,9 +33,15 @@ YeziMimo adalah aplikasi web untuk mengubah rekaman percakapan menjadi transkrip
 
 Pilihan dan alasannya dijelaskan di [arsitektur](docs/architecture.md).
 
+## Eksperimen ASR di Colab
+
+[Notebook baseline Bahasa Indonesia](notebooks/qwen3-asr-baseline-colab.ipynb), [evaluasi istilah kesehatan MEDISCO](notebooks/qwen3-asr-medical-general-colab.ipynb), dan [eksperimen fine-tuning Qwen3-ASR-0.6B](notebooks/qwen3-asr-medisco-finetune-colab.ipynb) berjalan terpisah dari aplikasi. Pada hasil Colab yang dilaporkan pengguna, WER model dasar pada 98 audio MEDISCO/test yang diaudit adalah 6,7%, sedangkan checkpoint-23 mencapai 9,2%; recall istilah persis turun dari 84,9% menjadi 79,1%. Karena itu model dasar dipilih untuk **uji lokal awal**, bukan sebagai keputusan akhir B1.6 atau pengganti API transkripsi MVP. Artefak, keterbatasan, dan langkah Orca tercatat di [persiapan uji Qwen dasar](docs/asr-base-local-trial.md). Periksa hak penggunaan data sebelum menjalankan atau membagikan checkpoint. Plan kesehatan B1.5–B1.12 masih menunggu gerbang B0.9.
+
 ## Menjalankan pekerjaan di Orca
 
 Gunakan satu agen sebagai koordinator dan berikan [panduan koordinator Orca](docs/orca-orchestration.md) sebagai instruksi awal. Koordinator membaca `AGENTS.md` dan [penunjuk plan aktif](docs/plans/README.md), lalu membagi pekerjaan yang sudah lolos dependensi kepada agen pekerja melalui orchestration Orca. Pekerjaan aktif sekarang adalah penerimaan B0.9; plan kesehatan belum boleh dijalankan sampai hasil penerimaan dicatat.
+
+Orca sudah mengenali repo YeziMimo pada host ini. Gunakan `orca status --json`, `orca repo list --json`, dan `orca worktree current --json` untuk memeriksa runtime serta checkout sebelum dispatch. Muat panduan sesuai versi CLI dengan `orca skills get orca-cli` dan `orca skills get orchestration`. Paket tugas ASR yang antre ada di [persiapan uji Qwen dasar](docs/asr-base-local-trial.md); jangan membuat pekerja B1.8 selama gerbang B0.9–B1.7 belum selesai.
 
 Sebelum membuat worktree pekerja, siapkan commit dasar yang memuat dokumen dan aturan terbaru. Worktree baru tidak otomatis membawa perubahan lokal yang belum di-commit. Koordinator harus meninjau status Git dan tidak boleh menganggap dokumen yang hanya ada di checkout utama sudah tersedia pada pekerja.
 

@@ -10,6 +10,14 @@ Setiap tugas pekerja harus menyebut ID backlog, hasil konkret, file/komponen yan
 
 Untuk B0.9, pekerjaan persiapan lingkungan dan data dapat dibagi, tetapi S01–S06 harus dijalankan dengan layanan sungguhan dan rekaman berizin. Pekerja tidak boleh menerima kredensial, audio, atau transkrip nyata melalui prompt Orca. Jika sumber daya itu tidak tersedia, catat kriteria sebagai `TERHALANG` dengan alasan dan langkah yang diperlukan. Jangan mengganti bukti integrasi dengan hasil lint, typecheck, atau tes tiruan.
 
+## Kesiapan Orca dan eksperimen ASR, 2026-10-14
+
+Runtime Orca pada host ini terhubung, repo YeziMimo terdaftar, dan checkout utama `main` dikenali sebagai worktree Orca. Panduan CLI yang sesuai runtime dapat dibaca dengan `orca skills get orca-cli` dan `orca skills get orchestration`. Koordinator memeriksa ulang dengan `orca status --json`, `orca repo list --json`, serta `orca worktree current --json` pada sesi kerja baru.
+
+Checkout utama masih memiliki perubahan lokal yang belum di-commit. Jangan membuat worktree pekerja dengan asumsi perubahan itu tersedia pada commit dasar. Tinjau setiap file, siapkan commit yang memang disetujui dan diperlukan, lalu periksa isi worktree baru sebelum dispatch. Tidak ada pekerja ASR yang didispatch hanya karena repo dan model SSD tersedia.
+
+Pengguna memilih model dasar Qwen3-ASR-0.6B untuk uji lokal awal. Hasil Colab, artefak SSD, prasyarat layanan, dan paket tugas dengan cakupan serta bukti ada di [persiapan uji Qwen dasar](asr-base-local-trial.md). Pilihan itu tidak menutup B0.9 maupun B1.5–B1.7. Selama plan aktif B0.9, Orca hanya boleh mengoordinasikan pekerjaan B0.9 dan ID temuan yang telah dimasukkan ke plan aktif. Setelah gerbang berpindah, koordinator membuat Run/Task/Dispatch untuk paket B1.5, B1.6, B1.7, lalu B1.8 menurut dependensinya; jangan mengirim dua pekerja mengubah `scripts/worker.ts` atau file service yang sama secara bersamaan.
+
 Setelah B0.9 dinilai, koordinator meninjau kegagalan dan keputusan gerbang sebelum mengaktifkan B1.5. Tugas B1.5 adalah discovery serta keputusan alur data; jangan mendelegasikan implementasi ASR B1.8 atau profil konsultasi sebelum dependensinya selesai. Keputusan privasi, organisasi, dan klinis harus berasal dari pihak berwenang, bukan dibuat oleh agen.
 
 ## Prompt awal untuk agen koordinator
