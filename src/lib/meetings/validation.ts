@@ -44,21 +44,38 @@ const MEETING_STATUS_LABELS: Record<string, string> = {
   failed: "Perlu dicoba lagi",
 };
 
-export function getMeetingStatusLabel(status: string) {
+export function getMeetingStatusLabel(
+  status: string,
+  errorCode: string | null = null,
+  transcriptOnly = false,
+) {
+  if (status === "ready" && transcriptOnly) return "Transkrip siap ditinjau";
+  if (status === "failed" && errorCode === "transcription_failed") return "Transkripsi gagal";
+  if (status === "failed" && errorCode === "summary_failed") return "Draf notulen gagal";
   return MEETING_STATUS_LABELS[status] ?? "Status tidak dikenal";
 }
 
-export function getMeetingStatusMessage(status: string, errorCode: string | null = null) {
+export function getMeetingStatusMessage(
+  status: string,
+  errorCode: string | null = null,
+  transcriptOnly = false,
+) {
   if (status === "queued") return "Audio tersimpan privat dan menunggu worker.";
-  if (status === "transcribing") return "Worker sedang membuat transkrip. Status ini tersimpan dan dapat dilihat kembali setelah halaman dimuat ulang.";
+  if (status === "transcribing") return "Audio sedang ditranskripsikan. Status tersimpan dan tetap terlihat setelah halaman dimuat ulang.";
   if (status === "summarizing") return "Transkrip selesai. Worker sedang menyusun draf notulen yang perlu diperiksa.";
+  if (status === "ready" && transcriptOnly) return "Transkrip siap ditinjau dan dapat disunting.";
   if (status === "ready") return "Hasil pemrosesan siap ditinjau dan disunting.";
   if (status === "failed" && errorCode === "transcription_failed") {
-    return "Transkripsi belum berhasil setelah beberapa percobaan. Audio tetap tersimpan dan tidak terhapus.";
+    return "Transkripsi gagal setelah beberapa percobaan. Audio tetap tersimpan; Anda dapat mencoba transkripsi lagi.";
   }
   if (status === "failed" && errorCode === "summary_failed") {
     return "Draf notulen belum berhasil dibuat. Transkrip tetap tersimpan; Anda dapat mencoba membuat draf lagi.";
   }
   if (status === "failed") return "Pemrosesan belum berhasil. Audio tetap tersimpan dan status kegagalan dapat ditinjau.";
   return "Status pemrosesan belum tersedia.";
+}
+
+export function shouldShowMeetingNotes(notesJson: unknown, errorCode: string | null, transcriptOnly = false) {
+  if (transcriptOnly) return false;
+  return (notesJson !== null && notesJson !== undefined) || errorCode === "summary_failed";
 }

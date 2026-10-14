@@ -5,6 +5,7 @@ import {
   getMeetingStatusMessage,
   isMeetingId,
   MAX_MEETING_TITLE_LENGTH,
+  shouldShowMeetingNotes,
   validateCreateMeetingInput,
 } from "../src/lib/meetings/validation";
 
@@ -38,10 +39,21 @@ test("meeting identifiers and statuses have safe display fallbacks", () => {
 
 test("meeting status messages explain durable processing and safe failure states", () => {
   assert.match(getMeetingStatusMessage("queued"), /menunggu worker/);
-  assert.match(getMeetingStatusMessage("transcribing"), /dimuat ulang/);
+  assert.match(getMeetingStatusMessage("transcribing"), /Audio sedang ditranskripsikan/);
   assert.match(getMeetingStatusMessage("summarizing"), /Worker sedang menyusun draf/);
   assert.match(getMeetingStatusMessage("ready"), /siap ditinjau/);
-  assert.match(getMeetingStatusMessage("failed", "transcription_failed"), /Audio tetap tersimpan/);
+  assert.equal(getMeetingStatusLabel("ready", null, true), "Transkrip siap ditinjau");
+  assert.equal(getMeetingStatusMessage("ready", null, true), "Transkrip siap ditinjau dan dapat disunting.");
+  assert.equal(getMeetingStatusLabel("failed", "transcription_failed"), "Transkripsi gagal");
+  assert.match(getMeetingStatusMessage("failed", "transcription_failed"), /coba transkripsi lagi/);
   assert.match(getMeetingStatusMessage("failed", "summary_failed"), /Transkrip tetap tersimpan/);
   assert.doesNotMatch(getMeetingStatusMessage("failed", "provider_token_xyz"), /provider_token_xyz/);
+});
+
+test("meeting detail hides empty notes for transcript-only results and preserves summary failure retry", () => {
+  assert.equal(shouldShowMeetingNotes(null, null), false);
+  assert.equal(shouldShowMeetingNotes(null, "transcription_failed"), false);
+  assert.equal(shouldShowMeetingNotes(null, "summary_failed"), true);
+  assert.equal(shouldShowMeetingNotes(null, "summary_failed", true), false);
+  assert.equal(shouldShowMeetingNotes({ summary: "Stored" }, null), true);
 });

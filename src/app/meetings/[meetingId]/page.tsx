@@ -6,7 +6,7 @@ import { MeetingNotesEditor } from "@/app/meetings/MeetingNotesEditor";
 import { TranscriptEditor } from "@/app/meetings/TranscriptEditor";
 import { retryMeetingSummary, retryMeetingTranscription } from "@/app/meetings/actions";
 import { requireVerifiedUser } from "@/lib/auth";
-import { getMeetingStatusLabel, getMeetingStatusMessage, isMeetingId } from "@/lib/meetings/validation";
+import { getMeetingStatusLabel, getMeetingStatusMessage, isMeetingId, shouldShowMeetingNotes } from "@/lib/meetings/validation";
 import { isMeetingNotesDraft } from "@/lib/meetings/notes";
 import { getMeetingForOwner } from "@/lib/meetings/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -64,6 +64,7 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
   const deleteError = query.error === "delete";
   const retrySummaryError = query.error === "retry-summary";
   const retryTranscriptionError = query.error === "retry-transcription";
+  const transcriptOnlyResult = meeting?.status === "ready" && meeting.notes_json === null;
 
   return (
     <section className="private-content" aria-labelledby="meeting-detail-title">
@@ -82,15 +83,15 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
               <p className="meeting-date-detail">{new Date(`${meeting.meeting_date}T00:00:00Z`).toLocaleDateString("id-ID", { dateStyle: "long", timeZone: "UTC" })}</p>
             </div>
             <span className={`status-pill status-pill-${meeting.status}`}>
-              <span className="status-pill-dot" aria-hidden="true" />{getMeetingStatusLabel(meeting.status)}
+              <span className="status-pill-dot" aria-hidden="true" />{getMeetingStatusLabel(meeting.status, meeting.error_code, transcriptOnlyResult)}
             </span>
           </div>
           <p className={`meeting-processing-status${meeting.status === "failed" ? " meeting-processing-status-failed" : ""}`} role="status">
-            {getMeetingStatusMessage(meeting.status, meeting.error_code)}
+            {getMeetingStatusMessage(meeting.status, meeting.error_code, transcriptOnlyResult)}
           </p>
 
           {deleteError ? <p className="error-message" role="alert">Rapat belum terhapus. Muat ulang halaman dan coba lagi.</p> : null}
-          {retrySummaryError ? <p className="error-message" role="alert">Draf belum dapat dimasukkan kembali ke antrean. Muat ulang halaman dan coba lagi.</p> : null}
+          {!transcriptOnlyResult && retrySummaryError ? <p className="error-message" role="alert">Draf belum dapat dimasukkan kembali ke antrean. Muat ulang halaman dan coba lagi.</p> : null}
           {retryTranscriptionError ? <p className="error-message" role="alert">Transkripsi belum dapat dimasukkan kembali ke antrean. Muat ulang halaman dan coba lagi.</p> : null}
 
           <div className="meeting-detail-grid">
@@ -127,36 +128,38 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
                 </>
               )}
             </section>
-            <section className="detail-card detail-card-wide" aria-labelledby="notes-title">
-              <p className="eyebrow"><span className="eyebrow-line" /> NOTULEN</p>
-              <h2 id="notes-title">Draf notulen</h2>
-              {isMeetingNotesDraft(meeting.notes_json) ? (
-                <div className="notes-editor-wrap">
-                  <MeetingNotesEditor
-                    meetingId={meeting.id}
-                    initialNotes={meeting.notes_json}
-                    needsRegeneration={meeting.notes_needs_regeneration}
-                  />
-                  <nav className="meeting-export-links" aria-label="Unduh notulen">
-                    <span>Unduh notulen:</span>
-                    <a href={`/api/meetings/${meeting.id}/export?format=markdown`}>Markdown</a>
-                    <a href={`/api/meetings/${meeting.id}/export?format=text`}>Teks UTF-8</a>
-                  </nav>
-                </div>
-              ) : meeting.notes_json ? (
-                <p>Draf tersimpan, tetapi formatnya belum dapat ditampilkan. Periksa kembali hasil pemrosesan.</p>
-              ) : (
-                <>
-                  <p>Draf belum tersedia. Setelah dibuat, hasilnya perlu diperiksa dan disunting sebelum digunakan.</p>
-                  {meeting.error_code === "summary_failed" ? (
-                    <form action={retryMeetingSummary}>
-                      <input type="hidden" name="meetingId" value={meeting.id} />
-                      <button className="quiet-button summary-retry-button" type="submit">Coba buat draf lagi</button>
-                    </form>
-                  ) : null}
-                </>
-              )}
-            </section>
+            {shouldShowMeetingNotes(meeting.notes_json, meeting.error_code, transcriptOnlyResult) ? (
+              <section className="detail-card detail-card-wide" aria-labelledby="notes-title">
+                <p className="eyebrow"><span className="eyebrow-line" /> NOTULEN</p>
+                <h2 id="notes-title">Draf notulen</h2>
+                {isMeetingNotesDraft(meeting.notes_json) ? (
+                  <div className="notes-editor-wrap">
+                    <MeetingNotesEditor
+                      meetingId={meeting.id}
+                      initialNotes={meeting.notes_json}
+                      needsRegeneration={meeting.notes_needs_regeneration}
+                    />
+                    <nav className="meeting-export-links" aria-label="Unduh notulen">
+                      <span>Unduh notulen:</span>
+                      <a href={`/api/meetings/${meeting.id}/export?format=markdown`}>Markdown</a>
+                      <a href={`/api/meetings/${meeting.id}/export?format=text`}>Teks UTF-8</a>
+                    </nav>
+                  </div>
+                ) : meeting.notes_json ? (
+                  <p>Draf tersimpan, tetapi formatnya belum dapat ditampilkan. Periksa kembali hasil pemrosesan.</p>
+                ) : (
+                  <>
+                    <p>Draf belum tersedia. Setelah dibuat, hasilnya perlu diperiksa dan disunting sebelum digunakan.</p>
+                    {meeting.error_code === "summary_failed" ? (
+                      <form action={retryMeetingSummary}>
+                        <input type="hidden" name="meetingId" value={meeting.id} />
+                        <button className="quiet-button summary-retry-button" type="submit">Coba buat draf lagi</button>
+                      </form>
+                    ) : null}
+                  </>
+                )}
+              </section>
+            ) : null}
           </div>
 
           <div className="meeting-detail-footer">
