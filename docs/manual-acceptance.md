@@ -4,7 +4,7 @@ Panduan ini digunakan untuk menilai kriteria S01–S06 pada [PRD](prd.md#kriteri
 
 ## Status verifikasi
 
-Status saat ini: **TERHALANG (diperiksa ulang 2026-10-14)**. [Inventaris terbaru](plans/b09-readiness-20261014.md) belum membuktikan akses proyek Supabase uji, migrasi terpasang, dua akun uji, kredensial server/worker, serta tiga rekaman berizin dengan transkrip acuan manual. S01–S06 belum diuji dengan layanan sungguhan; status `TERHALANG` di bawah adalah status pelaksanaan pengujian, bukan hasil mutu produk. Jangan menandai B0.9 selesai atau menyatakan S01–S06 lulus sebelum prosedur ini dijalankan dan hasilnya disimpan.
+Status saat ini: **TERHALANG (diperiksa ulang 2026-10-14)**. Pemilik proyek mengonfirmasi bahwa proyek Supabase uji, kredensial server/worker, dua akun uji, dan tiga rekaman berizin beserta transkrip acuan manual belum lengkap. Penerapan migrasi pada proyek uji juga belum dapat dibuktikan. [Inventaris dan pemeriksaan lokal](plans/b09-readiness-20261014.md) tidak menggantikan pengujian layanan. S01–S06 belum diuji dengan layanan sungguhan; status `TERHALANG` di bawah adalah status pelaksanaan pengujian, bukan hasil mutu produk. Jangan menandai B0.9 selesai atau menyatakan S01–S06 lulus sebelum prosedur ini dijalankan dan hasilnya disimpan.
 
 ## Persiapan
 
@@ -65,12 +65,12 @@ Isi tabel ini setelah pengujian; gunakan `LULUS`, `GAGAL`, atau `TERHALANG`, tan
 
 | Kriteria | Status | Tanggal / reviewer | Referensi bukti | Catatan hasil |
 | --- | --- | --- | --- | --- |
-| S01 | TERHALANG | 2026-10-14 / koordinator Orca | [Inventaris terbaru](plans/b09-readiness-20261014.md) | Web lokal merespons, tetapi alur web–Supabase–worker–OpenAI dan rekaman berizin belum dapat diuji. |
-| S02 | TERHALANG | 2026-10-14 / koordinator Orca | [Inventaris terbaru](plans/b09-readiness-20261014.md) | Akses ke rekaman bersih berizin 5–15 menit, acuan manual, dan hasil ASR belum terverifikasi untuk pengukuran. |
-| S03 | TERHALANG | 2026-10-14 / koordinator Orca | [Inventaris terbaru](plans/b09-readiness-20261014.md) | Belum ada tiga draf hasil layanan dan acuan berizin untuk review dukungan fakta. |
-| S04 | TERHALANG | 2026-10-14 / koordinator Orca | [Inventaris terbaru](plans/b09-readiness-20261014.md) | Proyek Supabase uji, penerapan migrasi, serta dua akun terpisah belum terverifikasi. |
-| S05 | TERHALANG | 2026-10-14 / koordinator Orca | [Inventaris terbaru](plans/b09-readiness-20261014.md) | Lingkungan layanan uji dan kredensial provider untuk skenario gagal lalu retry belum tersedia. |
-| S06 | TERHALANG | 2026-10-14 / koordinator Orca | [Inventaris terbaru](plans/b09-readiness-20261014.md) | Hasil rapat tersimpan pada proyek uji belum tersedia untuk pemeriksaan edit setelah refresh. |
+| S01 | TERHALANG | 2026-10-14 / koordinator Orca | [Inventaris terbaru](plans/b09-readiness-20261014.md) | Proyek Supabase uji, kredensial server/worker, dan rekaman berizin belum lengkap; alur masuk, unggah, proses, edit, dan ekspor belum dapat dijalankan menyeluruh. |
+| S02 | TERHALANG | 2026-10-14 / koordinator Orca | [Inventaris terbaru](plans/b09-readiness-20261014.md) | Rekaman bersih berizin 5–15 menit dan transkrip acuan manual belum lengkap; hasil ASR aplikasi untuk menghitung WER belum ada. |
+| S03 | TERHALANG | 2026-10-14 / koordinator Orca | [Inventaris terbaru](plans/b09-readiness-20261014.md) | Tiga rekaman berizin dan acuan manual belum lengkap; draf notulen dari layanan belum ada untuk ditinjau terhadap transkrip. |
+| S04 | TERHALANG | 2026-10-14 / koordinator Orca | [Inventaris terbaru](plans/b09-readiness-20261014.md) | Proyek Supabase uji dan dua akun uji belum lengkap; migrasi, RLS, dan isolasi akses lintas akun belum dapat diuji nyata. |
+| S05 | TERHALANG | 2026-10-14 / koordinator Orca | [Inventaris terbaru](plans/b09-readiness-20261014.md) | Proyek uji dan kredensial server/worker belum lengkap; kegagalan provider dan retry lewat aplikasi belum dapat diamati. |
+| S06 | TERHALANG | 2026-10-14 / koordinator Orca | [Inventaris terbaru](plans/b09-readiness-20261014.md) | Proyek uji dan kredensial server/worker belum lengkap; belum ada rapat hasil proses yang tersimpan untuk menguji edit setelah refresh. |
 
 | Rekaman | Izin dikonfirmasi | Durasi / ukuran | Kondisi | S / D / I / N | WER | Catatan kesesuaian notulen |
 | --- | --- | --- | --- | --- | --- | --- |
