@@ -3,7 +3,7 @@ const SUPABASE_VARIABLES = [
   "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
 ] as const;
 
-const WORKER_VARIABLES = ["SUPABASE_SERVICE_ROLE_KEY", "OPENAI_API_KEY"] as const;
+const WORKER_VARIABLES = ["SUPABASE_SERVICE_ROLE_KEY", "QWEN_ASR_SERVICE_TOKEN"] as const;
 
 export type ServiceReadiness = {
   ready: boolean;

@@ -5,18 +5,18 @@ export const dynamic = "force-dynamic";
 const steps = [
   {
     number: "01",
-    title: "Rekam atau unggah",
-    description: "Gunakan mikrofon atau pilih rekaman rapat yang sudah tersimpan.",
+    title: "Unggah atau rekam audio",
+    description: "Pilih rekaman rapat atau gunakan mikrofon untuk menyiapkan audio.",
   },
   {
     number: "02",
-    title: "Tinjau transkrip",
-    description: "Periksa teks hasil transkripsi dalam bahasa asli rekaman.",
+    title: "Buat draf transkrip",
+    description: "Alur uji meneruskan audio ke service Qwen untuk transkripsi.",
   },
   {
     number: "03",
-    title: "Rapikan notulen",
-    description: "Edit ringkasan, keputusan, dan tindak lanjut sebelum dibagikan.",
+    title: "Tinjau dan edit",
+    description: "Periksa draf transkrip sebelum digunakan; uji ini belum membuat notulen.",
   },
 ];
 
@@ -48,21 +48,21 @@ export default function Home() {
         </a>
         <div className="topbar-note">
           <span className="topbar-dot" />
-          <span>Asisten notulen rapat</span>
+          <span>Uji transkripsi saja</span>
         </div>
         <a className="topbar-action" href="/login">Masuk <span aria-hidden="true">↗</span></a>
       </header>
 
       <section className="hero" id="beranda" aria-labelledby="hero-title">
         <div className="hero-copy">
-          <div className="eyebrow"><span className="eyebrow-line" /> CATATAN RAPAT, LEBIH RINGKAS</div>
-          <h1 id="hero-title">Hadir di rapatnya.<br /><span>Notulennya, biar kami bantu.</span></h1>
+          <div className="eyebrow"><span className="eyebrow-line" /> UJI QWEN · TRANSKRIPSI SAJA</div>
+          <h1 id="hero-title">Ubah audio menjadi<br /><span>transkrip untuk ditinjau.</span></h1>
           <p className="hero-description">
-            Ubah rekaman rapat menjadi transkrip dan draf notulen yang mudah ditinjau.
-            Kamu tetap memegang kendali untuk mengedit setiap hasilnya.
+            Unggah atau rekam audio rapat untuk alur uji transkripsi Qwen. Hasilnya berupa draf
+            transkrip yang bisa diperiksa dan diedit; uji ini belum membuat ringkasan atau notulen.
           </p>
           <a className="primary-link" href="#cara-kerja">
-            Lihat cara kerja <span aria-hidden="true">↓</span>
+            Lihat alur uji <span aria-hidden="true">↓</span>
           </a>
           <p className="hero-footnote">Rapat tetap berlangsung di tempatmu, bukan di YeziMimo.</p>
         </div>
@@ -80,36 +80,39 @@ export default function Home() {
             <div className="status-icon" aria-hidden="true">
               <span className="status-icon-wave"><i /><i /><i /><i /><i /></span>
             </div>
-            <h2 id="status-title">{isReady ? "Konfigurasi tersedia" : "Satu langkah sebelum mulai"}</h2>
+            <h2 id="status-title">{isReady ? "Variabel tersedia" : "Setup diperlukan"}</h2>
             <p className="status-intro">
               {isReady
-                ? "Variabel layanan sudah diisi. Pemrosesan rapat akan tersedia setelah fitur berikutnya diimplementasikan."
-                : "Tambahkan variabel layanan ke .env.local untuk menyiapkan fondasi aplikasi."}
+                ? "Variabel wajib terisi. Status ini belum memeriksa koneksi worker, service Qwen, atau inferensi model."
+                : "Lengkapi konfigurasi Supabase dan token service Qwen di lingkungan server."}
             </p>
             <div className="service-list">
               <div className="service-row">
                 <div className="service-name"><span className="service-symbol supabase-symbol">S</span><span>Supabase</span></div>
-                <div className="service-state"><StatusMark ready={configuration.supabase.ready} />{configuration.supabase.ready ? "Terkonfigurasi" : "Belum terhubung"}</div>
+                <div className="service-state"><StatusMark ready={configuration.supabase.ready} />{configuration.supabase.ready ? "Variabel lengkap" : "Variabel kurang"}</div>
               </div>
               <div className="service-row">
-                <div className="service-name"><span className="service-symbol openai-symbol">✳</span><span>Pemrosesan AI</span></div>
-                <div className="service-state"><StatusMark ready={configuration.worker.ready} />{configuration.worker.ready ? "Terkonfigurasi" : "Belum terhubung"}</div>
+                <div className="service-name"><span className="service-symbol">Q</span><span>Worker Qwen ASR</span></div>
+                <div className="service-state"><StatusMark ready={configuration.worker.ready} />{configuration.worker.ready ? "Variabel lengkap" : "Variabel kurang"}</div>
               </div>
             </div>
             {!isReady && (
               <div className="setup-hint" id="konfigurasi">
                 <span className="setup-hint-icon" aria-hidden="true">i</span>
-                <p>Salin .env.example menjadi .env.local, lalu isi kunci layanan di komputermu.</p>
+                <p>
+                  Variabel yang belum tersedia: {[...configuration.supabase.missingVariables, ...configuration.worker.missingVariables].join(", ")}.
+                  Worker memerlukan SUPABASE_SERVICE_ROLE_KEY dan QWEN_ASR_SERVICE_TOKEN; QWEN_ASR_URL memakai alamat loopback secara default.
+                </p>
               </div>
             )}
             {isReady && (
               <div className="setup-hint setup-hint-ready" id="konfigurasi">
                 <span className="setup-hint-icon" aria-hidden="true">i</span>
-                <p>Kunci rahasia tetap di server. Status ini hanya memeriksa keberadaan variabel, bukan koneksi layanan.</p>
+                <p>Nilai rahasia tetap di server. Status ini hanya memeriksa keberadaan variabel, bukan koneksi layanan atau model.</p>
               </div>
             )}
           </div>
-          <div className="card-caption"><span className="caption-sparkle">✳</span> HASIL AI ADALAH DRAF UNTUK DITINJAU</div>
+          <div className="card-caption"><span className="caption-sparkle">✳</span> TRANSKRIP ADALAH DRAF UNTUK DITINJAU</div>
         </aside>
       </section>
 
@@ -117,9 +120,9 @@ export default function Home() {
         <div className="section-heading">
           <div>
             <p className="eyebrow"><span className="eyebrow-line" /> ALUR YANG SEDERHANA</p>
-            <h2 id="workflow-title">Dari percakapan ke catatan yang jelas.</h2>
+            <h2 id="workflow-title">Dari audio ke transkrip yang bisa diperiksa.</h2>
           </div>
-          <p className="section-aside">Setiap transkrip dan notulen bisa diperiksa serta diperbaiki sebelum digunakan.</p>
+          <p className="section-aside">Uji ini hanya menghasilkan transkrip; hasilnya tetap perlu ditinjau dan dapat diedit.</p>
         </div>
         <div className="steps-grid">
           {steps.map((step) => (
@@ -138,8 +141,8 @@ export default function Home() {
           <span className="brand-mark" aria-hidden="true"><span /><span /><span /></span>
           <span>yezi<span className="brand-soft">mimo</span></span>
         </a>
-        <p>Catatan yang baik dimulai dengan mendengarkan.</p>
-        <span className="footer-version">FONDASI MVP · B0.0</span>
+        <p>Audio masuk, transkrip draf untuk ditinjau.</p>
+        <span className="footer-version">UJI B0.10 · TRANSKRIPSI SAJA</span>
       </footer>
     </main>
   );
