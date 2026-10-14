@@ -82,6 +82,8 @@ Perilaku detail dan kasus tepi ada di [features.md](features.md).
 
 ## Kriteria sukses MVP
 
+**Uji terbatas baru B0.10 (2026-10-14):** pemilik memilih transkripsi saja melalui aplikasi dengan Qwen3-ASR-0.6B lokal dan tanpa OpenAI API. [Kriteria T01–T06](qwen-transcription-acceptance.md) terpisah dari S01–S06 di bawah. Uji ini tidak menghasilkan notulen, tidak menerima data pasien nyata, dan tidak membuktikan MVP lama atau model produksi lulus. S01–S06 tetap `TERHALANG` sampai alur aslinya diuji atau diputuskan kembali secara eksplisit.
+
 Pengujian penerimaan dilakukan dengan sekurangnya tiga rekaman berbahasa Indonesia yang disetujui pemiliknya: rapat bersih, rapat dengan dua pembicara, dan audio kurang jernih. Simpan transkrip acuan manual untuk membandingkan hasil.
 
 | ID | Kriteria terukur |

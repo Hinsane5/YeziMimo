@@ -1,5 +1,7 @@
 # Panduan koordinator Orca untuk YeziMimo
 
+**Perubahan 2026-10-14:** plan aktif sekarang [B0.10 uji transkripsi Qwen](plans/active-qwen-transcription-trial.md). Paket B0.10 dapat didispatch hanya setelah plan dan kriteria T01–T06 masuk commit dasar. B0.9 tetap terhalang; paket B1.5–B1.8 di bawah belum boleh didispatch. Pemilik meminta pekerja Codex memakai `gpt-6-luna` dengan reasoning `max`. Rahasia, audio, dan transkrip berizin tidak masuk prompt Orca.
+
 ## Tugas koordinator
 
 Koordinator memegang satu tujuan: menyelesaikan ID backlog yang ditunjuk oleh [plan aktif](plans/README.md), mengumpulkan bukti penerimaan, dan melaporkan hasil sebenarnya. Baca `AGENTS.md`, PRD, fitur, arsitektur, backlog, plan aktif, serta panduan penerimaan sebelum dispatch. Gunakan panduan `orca skills get orchestration` dan `orca skills get orca-cli` dari CLI Orca yang dipakai pada sesi tersebut sebelum menjalankan koordinasi.

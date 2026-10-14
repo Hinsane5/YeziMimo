@@ -1,5 +1,7 @@
 # Arsitektur dan tech stack
 
+**Amandemen uji B0.10 (2026-10-14):** [plan aktif](plans/active-qwen-transcription-trial.md) menguji transkripsi saja dengan model Qwen dasar pada host lokal. Node worker tetap mengambil audio dari Storage private dan memegang lease/RPC, lalu mengirim audio hanya ke service privat loopback dengan autentikasi antarlayanan. Transkrip mentah disimpan tanpa mengantrekan notulen; `edited_transcript` tetap terpisah. Tidak ada panggilan OpenAI atau fallback pada mode ini. Uraian OpenAI/notulen di bawah mendokumentasikan MVP lama, yang gerbang B0.9-nya masih terhalang; implementasi B0.10 belum boleh dianggap bekerja sebelum pengujian nyata.
+
 ## Keputusan inti
 
 YeziMimo adalah aplikasi web pemrosesan **setelah percakapan**. MVP saat ini menerima rekaman rapat umum dari mikrofon browser atau unggahan file. Roadmap memperluasnya ke rapat tim kesehatan dan konsultasi pasien–dokter, dengan alur serta kontrol terpisah. Rapat/konsultasi tetap berlangsung di luar YeziMimo. Orca mengoordinasikan agen implementasi lokal, bukan layanan yang dipakai pengguna aplikasi.

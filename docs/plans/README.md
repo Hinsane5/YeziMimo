@@ -1,8 +1,8 @@
 # Urutan plan Orca
 
-**Plan aktif:** [Penerimaan MVP B0.9](active-mvp-acceptance.md). Cakupan aktif adalah B0.9 serta temuan B0.7 dan B0.8 yang telah ditambahkan ke plan itu pada 2026-10-13 dan kini telah diperbaiki secara lokal. Gerbang penerimaan B0.9 masih `TERHALANG`. Plan [domain kesehatan dan ASR mandiri](04-healthcare-and-self-hosted-asr.md) masih antre; jangan mulai B1.5–B1.12 sebelum S01–S06 benar-benar diuji, hasilnya dicatat, dan tidak ada kriteria `TERHALANG`.
+**Plan aktif:** [Uji terbatas transkripsi Qwen B0.10](active-qwen-transcription-trial.md). Pemilik mengubah tujuan uji pada 2026-10-14 menjadi transkripsi saja melalui aplikasi tanpa OpenAI. [Penerimaan MVP lama B0.9](active-mvp-acceptance.md) tetap `TERHALANG` dan terbuka; uji B0.10 tidak menggantikan S01–S06. Plan [domain kesehatan dan ASR mandiri](04-healthcare-and-self-hosted-asr.md) masih antre; jangan mulai B1.5–B1.12 hanya karena B0.10 berjalan atau lulus.
 
-Pengguna memilih model dasar Qwen3-ASR-0.6B untuk **uji lokal awal**; [catatan persiapan](../asr-base-local-trial.md) merekam artefak dan hasil eksperimen. Catatan ini tidak mengaktifkan B1.6/B1.8 atau mengubah status B0.9.
+Pengguna memilih model dasar Qwen3-ASR-0.6B untuk **uji lokal awal**; [catatan persiapan](../asr-base-local-trial.md) merekam artefak dan hasil eksperimen. B0.10 adalah percobaan transkripsi saja, bukan seleksi B1.6 atau implementasi B1.8.
 
 Plan di `completed/` adalah riwayat implementasi MVP, bukan pekerjaan yang boleh dibuka ulang tanpa memperbarui plan aktif. Checkbox plan aktif diperbarui koordinator Orca berdasarkan bukti pekerjaan, termasuk hasil uji yang gagal atau terhalang. Checklist yang sudah dicentang pada plan lama tidak membuktikan integrasi B0.9 lulus.
 

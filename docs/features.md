@@ -2,6 +2,10 @@
 
 Dokumen ini menjelaskan perilaku MVP. ID F mengacu ke [PRD](prd.md); ID B mengacu ke [backlog](backlog.md).
 
+## Mode uji B0.10 — transkripsi Qwen saja
+
+Pada uji terbatas B0.10, aplikasi memproses rapat umum dengan model Qwen dasar melalui service privat. Setelah transkripsi selesai, tampilkan bahwa **transkrip siap ditinjau** dan sediakan edit transkrip. Notulen, ekspor notulen, dan retry notulen tidak ditampilkan sebagai hasil uji; model ASR tidak diminta membuat ringkasan, keputusan, atau tugas. Bila ASR gagal, audio privat tetap ada, pesan aman ditampilkan, dan pemilik dapat mencoba transkripsi lagi. Jalur lama MVP di bawah adalah riwayat perilaku sebelum uji; [penerimaan S01–S06](manual-acceptance.md) tetap terhalang.
+
 ## F01 — Akun dan daftar rapat
 
 - Pengguna masuk dengan email dan kata sandi melalui Supabase Auth, lalu melihat hanya rapat miliknya.

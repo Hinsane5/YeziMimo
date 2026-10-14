@@ -14,12 +14,15 @@ Urutan B0 adalah MVP. Nomor menunjukkan urutan dan dependensi, bukan status. Kri
 | B0.7 | Edit dan ekspor | Revisi bertahan setelah refresh; unduhan Markdown/teks benar | B0.6 | 03 |
 | B0.8 | Kegagalan, retry, dan penghapusan tuntas | Job gagal bisa dicoba ulang; penghapusan membersihkan data/file | B0.5–B0.7 | 03 |
 | B0.9 | Verifikasi penerimaan dengan layanan sungguhan | S01–S06 dinilai dengan contoh audio dan hasil dicatat | B0.0–B0.8, kredensial layanan | [Aktif](plans/active-mvp-acceptance.md) |
+| B0.10 | Uji terbatas transkripsi Qwen dasar melalui aplikasi, tanpa OpenAI | Audio sintetis/berizin diproses oleh service privat Qwen3-ASR-0.6B; transkrip mentah dan edit terpisah; status, retry, isolasi, serta bukti uji T01–T06 dicatat tanpa membuat notulen | B0.4, B0.5, B0.8, proyek Supabase uji; tidak menggantikan gerbang B0.9 | [Aktif](plans/active-qwen-transcription-trial.md) |
+
+**Perubahan tujuan uji 2026-10-14:** pemilik memilih B0.10 sebagai uji aplikasi transkripsi saja tanpa OpenAI. B0.9 tetap `TERHALANG` sebagai penerimaan MVP lama; S01–S06 tidak diubah menjadi lulus atau diam-diam diganti. B0.10 bukan implementasi B1.8 dan tidak membuka data kesehatan, fine-tuning, atau pilot.
 
 ## Setelah MVP: ASR mandiri dan domain kesehatan
 
-Pekerjaan DX belum diimplementasikan dan tidak mengubah status B0.0–B0.9. B0.9 perlu dinilai dahulu. ASR target adalah model open-source yang di-host dan di-fine-tune sendiri; MVP saat ini masih menggunakan API speech-to-text eksternal sampai migrasi ASR selesai dan diterima.
+Pekerjaan DX belum diimplementasikan dan tidak mengubah status B0.0–B0.9. Gerbang B0.9 tetap belum terpenuhi untuk roadmap domain. Uji terbatas B0.10 memakai model dasar lokal tanpa memilih model produksi, fine-tuning, atau mengaktifkan B1.5–B1.8.
 
-Catatan eksperimen 2026-10-14: pengguna memilih model dasar Qwen3-ASR-0.6B untuk uji lokal awal karena checkpoint fine-tuned memburuk pada MEDISCO/test. Ini [persiapan B1.6/B1.8](asr-base-local-trial.md), bukan implementasi atau penerimaan ID tersebut; dependensi dan status backlog di bawah tidak berubah.
+Catatan eksperimen 2026-10-14: pengguna memilih model dasar Qwen3-ASR-0.6B untuk uji lokal awal karena checkpoint fine-tuned memburuk pada MEDISCO/test. [Persiapan model](asr-base-local-trial.md) mendukung B0.10, bukan penerimaan B1.6/B1.8.
 
 | ID | Pekerjaan | Hasil yang dapat diperiksa | Dependensi | Plan |
 | --- | --- | --- | --- | --- |

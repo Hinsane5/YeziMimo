@@ -1,4 +1,6 @@
-# Plan aktif: penerimaan MVP (B0.9)
+# Plan tertunda: penerimaan MVP (B0.9)
+
+**Ditunda, tetap TERHALANG sejak perubahan tujuan uji 2026-10-14.** Penunjuk plan aktif sekarang mengarah ke [B0.10 uji transkripsi Qwen](active-qwen-transcription-trial.md). Kriteria S01–S06 di sini tetap menjadi penerimaan MVP lama dan belum diuji; hasil B0.10 tidak menutup checkbox atau gerbang B0.9.
 
 ## Tujuan dan batas
 
