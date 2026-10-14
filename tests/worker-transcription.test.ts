@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { requestTranscription, TranscriptionProviderError } from "../src/lib/worker/openai-transcription";
-import { processNextSummaryJob, processNextTranscriptionJob, type SummaryJob, type SummaryWorkerDependencies, type TranscriptionJob, type WorkerDependencies } from "../src/lib/worker/transcription";
+import {
+  DEFAULT_QWEN_ASR_URL,
+  normalizeQwenAsrUrl,
+  QwenTranscriptionError,
+  requestQwenTranscription,
+} from "../src/lib/worker/qwen-transcription";
+import { createWorkerDependencies, MAX_AUDIO_BYTES, type SupabaseWorkerClient } from "../src/lib/worker/worker-runtime";
+import { processNextTranscriptionJob, type TranscriptionJob, type WorkerDependencies } from "../src/lib/worker/transcription";
 
 const job: TranscriptionJob = {
   jobId: "job-1",
@@ -12,14 +19,6 @@ const job: TranscriptionJob = {
   audioSize: 3,
   attempts: 1,
   leaseToken: "lease-1",
-};
-const summaryJob: SummaryJob = {
-  jobId: "summary-job-1",
-  meetingId: "meeting-1",
-  ownerId: "owner-1",
-  transcript: "Kita rapat hari ini.",
-  attempts: 1,
-  leaseToken: "summary-lease-1",
 };
 
 function dependencies(overrides: Partial<WorkerDependencies> = {}) {
@@ -36,7 +35,7 @@ function dependencies(overrides: Partial<WorkerDependencies> = {}) {
   return { value, calls };
 }
 
-test("worker commits a transcript once and does not create work when the queue is empty", async () => {
+test("worker commits one transcript and does not create work when the queue is empty", async () => {
   const { value, calls } = dependencies();
   assert.equal(await processNextTranscriptionJob(value, { heartbeatIntervalMs: 0 }), true);
   assert.deepEqual(calls, ["claim", "transcribe", "complete:Kita rapat hari ini."]);
@@ -47,7 +46,7 @@ test("worker commits a transcript once and does not create work when the queue i
   assert.deepEqual(empty.calls, ["claim"]);
 });
 
-test("transcription failures use the safe failure transition and keep audio untouched", async () => {
+test("transcription failures use the safe retry transition and do not log provider details", async () => {
   const { value, calls } = dependencies({
     async transcribe() { calls.push("transcribe"); throw new Error("private provider response"); },
   });
@@ -63,7 +62,7 @@ test("transcription failures use the safe failure transition and keep audio unto
 test("graceful shutdown releases a transcription without consuming a retry", async () => {
   const controller = new AbortController();
   const { value, calls } = dependencies({
-    async transcribe(_job, signal) {
+    async transcribe(_claimed, signal) {
       calls.push("transcribe");
       controller.abort();
       return new Promise<string>((_resolve, reject) => {
@@ -100,7 +99,7 @@ test("stale worker output is discarded when its lease has been replaced", async 
   assert.deepEqual(events, ["transcription_result_discarded"]);
 });
 
-test("a lost lease aborts transcription and marks that attempt stale", async () => {
+test("a lost lease aborts the request and marks that attempt stale", async () => {
   const { value, calls } = dependencies({
     async renewLease() { return false; },
     async transcribe(_claimedJob, signal) {
@@ -116,162 +115,188 @@ test("a lost lease aborts transcription and marks that attempt stale", async () 
   assert.deepEqual(calls, ["claim", "transcribe", "fail"]);
 });
 
-test("summary worker stores a draft under its lease and does not log private data", async () => {
-  const calls: string[] = [];
-  const events: string[] = [];
-  const dependencies: SummaryWorkerDependencies = {
-    async claimJob() { calls.push("claim"); return summaryJob; },
-    async renewLease() { calls.push("renew"); return true; },
-    async summarize(claimed, signal) {
-      calls.push(`summarize:${claimed.transcript}:${signal.aborted}`);
-      return { summary: "Draf privat", decisions: [], action_items: [] };
-    },
-    async completeJob(_claimed, notes) { calls.push(`complete:${JSON.stringify(notes)}`); return true; },
-    async releaseJob() { calls.push("release"); return true; },
-    async failJob() { calls.push("fail"); return "retry"; },
-    log(event) { events.push(event); },
-  };
-
-  assert.equal(await processNextSummaryJob(dependencies, { heartbeatIntervalMs: 0 }), true);
-  assert.deepEqual(calls, [
-    "claim",
-    "summarize:Kita rapat hari ini.:false",
-    'complete:{"summary":"Draf privat","decisions":[],"action_items":[]}',
-  ]);
-  assert.deepEqual(events, ["summary_completed"]);
-  assert.doesNotMatch(JSON.stringify(events), /Draf privat|Kita rapat/);
-});
-
-test("summary worker aborts generation and marks the attempt stale after losing its lease", async () => {
-  const calls: string[] = [];
-  const events: string[] = [];
-  const dependencies: SummaryWorkerDependencies = {
-    async claimJob() { calls.push("claim"); return summaryJob; },
-    async renewLease() { calls.push("renew"); return false; },
-    async summarize(_claimed, signal) {
-      calls.push("summarize");
-      return new Promise((_resolve, reject) => {
-        signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
-      });
-    },
-    async completeJob() { calls.push("complete"); return true; },
-    async releaseJob() { calls.push("release"); return true; },
-    async failJob() { calls.push("fail"); return "stale"; },
-    log(event, _jobId, result) { events.push(`${event}:${result ?? ""}`); },
-  };
-
-  await processNextSummaryJob(dependencies, { heartbeatIntervalMs: 5 });
-  assert.deepEqual(calls, ["claim", "summarize", "renew", "fail"]);
-  assert.deepEqual(events, ["summary_attempt_finished:stale"]);
-});
-
-test("graceful shutdown releases a summary without consuming a retry", async () => {
-  const controller = new AbortController();
-  const calls: string[] = [];
-  const events: string[] = [];
-  const dependencies: SummaryWorkerDependencies = {
-    async claimJob() { calls.push("claim"); return summaryJob; },
-    async renewLease() { calls.push("renew"); return true; },
-    async summarize(_claimed, signal) {
-      calls.push("summarize");
-      controller.abort();
-      return new Promise((_resolve, reject) => {
-        const abort = () => reject(new Error("aborted"));
-        if (signal.aborted) abort();
-        else signal.addEventListener("abort", abort, { once: true });
-      });
-    },
-    async completeJob() { calls.push("complete"); return true; },
-    async releaseJob() { calls.push("release"); return true; },
-    async failJob() { calls.push("fail"); return "retry"; },
-    log(event) { events.push(event); },
-  };
-
-  await processNextSummaryJob(dependencies, { signal: controller.signal, heartbeatIntervalMs: 0 });
-  assert.deepEqual(calls, ["claim", "summarize", "release"]);
-  assert.deepEqual(events, ["summary_shutdown_released"]);
-});
-
-test("summary worker discards a draft when its lease was replaced before commit", async () => {
-  const calls: string[] = [];
-  const events: string[] = [];
-  const dependencies: SummaryWorkerDependencies = {
-    async claimJob() { return summaryJob; },
-    async renewLease() { return true; },
-    async summarize() { calls.push("summarize"); return { summary: "draf" }; },
-    async completeJob() { calls.push("complete"); return false; },
-    async releaseJob() { calls.push("release"); return true; },
-    async failJob() { calls.push("fail"); return "retry"; },
-    log(event) { events.push(event); },
-  };
-
-  await processNextSummaryJob(dependencies, { heartbeatIntervalMs: 0 });
-  assert.deepEqual(calls, ["summarize", "complete"]);
-  assert.deepEqual(events, ["summary_result_discarded"]);
-});
-
-test("summary failure marks a safe retry state without altering the transcript", async () => {
-  const calls: string[] = [];
-  const events: string[] = [];
-  const dependencies: SummaryWorkerDependencies = {
-    async claimJob() { return summaryJob; },
-    async renewLease() { return true; },
-    async summarize() { calls.push("summarize"); throw new Error("private provider response"); },
-    async completeJob() { calls.push("complete"); return true; },
-    async releaseJob() { calls.push("release"); return true; },
-    async failJob(claimed) { calls.push(`fail:${claimed.transcript}`); return "failed"; },
-    log(event, _jobId, result) { events.push(`${event}:${result ?? ""}`); },
-  };
-
-  await processNextSummaryJob(dependencies, { heartbeatIntervalMs: 0 });
-  assert.deepEqual(calls, ["summarize", "fail:Kita rapat hari ini."]);
-  assert.deepEqual(events, ["summary_attempt_finished:failed"]);
-  assert.doesNotMatch(JSON.stringify(events), /private provider response|Kita rapat/);
-});
-
-test("OpenAI request sends audio as multipart and accepts only a transcript string", async () => {
+test("Qwen request posts original audio bytes with the original MIME and bearer token", async () => {
   let requestUrl = "";
   let requestInit: RequestInit | undefined;
-  const transcript = await requestTranscription({
-    apiKey: "secret-key",
-    model: "gpt-transcribe",
-    mimeType: "audio/mpeg",
-    audio: new Uint8Array([1, 2, 3]).buffer,
+  const bytes = new Uint8Array([1, 2, 3]);
+  const result = await requestQwenTranscription({
+    url: DEFAULT_QWEN_ASR_URL,
+    serviceToken: "qwen-service-secret",
+    mimeType: "audio/webm",
+    audio: bytes.buffer,
   }, async (input, init) => {
     requestUrl = String(input);
     requestInit = init;
-    return new Response(JSON.stringify({ text: "Transkrip asli" }), {
+    return new Response(JSON.stringify({ text: "Transkrip asli", model: "Qwen3-ASR-0.6B" }), {
       status: 200,
       headers: { "content-type": "application/json" },
     });
   });
 
-  assert.equal(transcript, "Transkrip asli");
-  assert.equal(requestUrl, "https://api.openai.com/v1/audio/transcriptions");
+  assert.deepEqual(result, { text: "Transkrip asli", model: "Qwen3-ASR-0.6B" });
+  assert.equal(requestUrl, DEFAULT_QWEN_ASR_URL);
   assert.equal(requestInit?.method, "POST");
-  assert.deepEqual(requestInit?.headers, { authorization: "Bearer secret-key" });
-  assert.ok(requestInit?.body instanceof FormData);
-  const form = requestInit?.body as FormData;
-  assert.equal(form.get("model"), "gpt-transcribe");
-  assert.equal(form.get("response_format"), "json");
-  const file = form.get("file");
-  assert.ok(file instanceof Blob);
-  assert.equal(file.type, "audio/mpeg");
-  assert.equal(file.size, 3);
+  assert.deepEqual(requestInit?.headers, {
+    authorization: "Bearer qwen-service-secret",
+    "content-type": "audio/webm",
+  });
+  assert.equal(requestInit?.cache, "no-store");
+  assert.ok(requestInit?.body instanceof ArrayBuffer);
+  assert.deepEqual([...new Uint8Array(requestInit.body as ArrayBuffer)], [...bytes]);
 });
 
-test("OpenAI errors do not expose provider response details", async () => {
+test("Qwen errors and invalid service URLs remain safe and do not fall back", async () => {
+  let called = false;
+  assert.throws(() => normalizeQwenAsrUrl("https://asr.example.com/transcribe"), QwenTranscriptionError);
   await assert.rejects(
-    requestTranscription({
-      apiKey: "secret-key",
-      model: "gpt-transcribe",
+    requestQwenTranscription({
+      url: DEFAULT_QWEN_ASR_URL,
+      serviceToken: "qwen-service-secret",
       mimeType: "audio/mpeg",
-      audio: new ArrayBuffer(3),
-    }, async () => new Response("secret provider diagnostic", { status: 500 })),
+      audio: new Uint8Array([1]).buffer,
+    }, async () => {
+      called = true;
+      return new Response("private model diagnostic", { status: 503 });
+    }),
     (error: unknown) => {
-      assert.ok(error instanceof TranscriptionProviderError);
-      assert.doesNotMatch(error.message, /secret provider diagnostic/);
+      assert.ok(error instanceof QwenTranscriptionError);
+      assert.doesNotMatch(error.message, /private model diagnostic|secret/);
       return true;
     },
   );
+  assert.equal(called, true);
+
+  await assert.rejects(requestQwenTranscription({
+    url: DEFAULT_QWEN_ASR_URL,
+    serviceToken: "qwen-service-secret",
+    mimeType: "audio/mpeg",
+    audio: new Uint8Array([1]).buffer,
+  }, async () => new Response(JSON.stringify({ text: "Transkrip tanpa model" }), { status: 200 })), QwenTranscriptionError);
+});
+
+test("worker entrypoint has no OpenAI dependency or summary queue", () => {
+  const source = readFileSync("scripts/worker.ts", "utf8");
+  assert.match(source, /QWEN_ASR_SERVICE_TOKEN/);
+  assert.match(source, /createWorkerDependencies\(supabase, qwenAsrUrl, qwenAsrServiceToken\)/);
+  assert.doesNotMatch(source, /OPENAI_API_KEY|api\.openai\.com|claim_summarization_job|complete_summarization_job|SummaryWorkerDependencies/);
+});
+
+function fakeSupabase(row: Record<string, unknown>) {
+  const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  const storageCalls: Array<{ bucket: string; path: string }> = [];
+  const client = {
+    async rpc(name: string, args: Record<string, unknown>) {
+      rpcCalls.push({ name, args });
+      if (name === "claim_transcription_job") return { data: [row], error: null };
+      if (name === "complete_qwen_transcription_job") return { data: true, error: null };
+      if (name === "fail_transcription_job") return { data: "retry", error: null };
+      if (name === "release_processing_job") return { data: true, error: null };
+      throw new Error(`unexpected_rpc:${name}`);
+    },
+    storage: {
+      from(bucket: string) {
+        return {
+          async download(path: string) {
+            storageCalls.push({ bucket, path });
+            return { data: new Blob([new Uint8Array([1, 2, 3])], { type: "audio/mpeg" }), error: null };
+          },
+          async remove() { return { error: null }; },
+        };
+      },
+    },
+  } as unknown as SupabaseWorkerClient;
+  return { client, rpcCalls, storageCalls };
+}
+
+const claimedRow = {
+  job_id: "job-1",
+  meeting_id: "meeting-1",
+  owner_id: "owner-1",
+  audio_path: "owner-1/meeting-1/audio",
+  audio_mime: "audio/mpeg",
+  audio_size: 3,
+  attempts: 1,
+  lease_token: "lease-1",
+};
+
+test("worker uses owner-scoped Storage audio and Qwen completion without a summary RPC", async () => {
+  const { client, rpcCalls, storageCalls } = fakeSupabase(claimedRow);
+  const events: string[] = [];
+  let requestUrl = "";
+  let requestInit: RequestInit | undefined;
+  const worker = createWorkerDependencies(
+    client,
+    DEFAULT_QWEN_ASR_URL,
+    "qwen-service-secret",
+    async (input, init) => {
+      requestUrl = String(input);
+      requestInit = init;
+      return new Response(JSON.stringify({ text: "Transkrip Qwen", model: "Qwen3-ASR-0.6B" }), { status: 200 });
+    },
+    (event) => events.push(event),
+  );
+
+  assert.equal(await processNextTranscriptionJob(worker, { heartbeatIntervalMs: 0 }), true);
+  assert.deepEqual(storageCalls, [{ bucket: "meeting-audio", path: "owner-1/meeting-1/audio" }]);
+  assert.equal(requestUrl, DEFAULT_QWEN_ASR_URL);
+  assert.equal(requestInit?.headers && (requestInit.headers as Record<string, string>).authorization, "Bearer qwen-service-secret");
+  assert.equal(requestInit?.headers && (requestInit.headers as Record<string, string>)["content-type"], "audio/mpeg");
+  assert.deepEqual([...new Uint8Array(requestInit?.body as ArrayBuffer)], [1, 2, 3]);
+  assert.deepEqual(rpcCalls.map(({ name }) => name), ["claim_transcription_job", "complete_qwen_transcription_job"]);
+  assert.deepEqual(rpcCalls[1].args, {
+    p_job_id: "job-1",
+    p_lease_token: "lease-1",
+    p_raw_transcript: "Transkrip Qwen",
+  });
+  assert.deepEqual(events, ["transcription_completed"]);
+});
+
+test("worker rejects a noncanonical owner path before network access and safely retries", async () => {
+  const { client, rpcCalls, storageCalls } = fakeSupabase({ ...claimedRow, audio_path: "other-owner/meeting-1/audio" });
+  const events: string[] = [];
+  let fetchCount = 0;
+  const worker = createWorkerDependencies(
+    client,
+    DEFAULT_QWEN_ASR_URL,
+    "qwen-service-secret",
+    async () => {
+      fetchCount += 1;
+      return new Response(JSON.stringify({ text: "should not run", model: "Qwen" }), { status: 200 });
+    },
+    (event, _jobId, result) => events.push(`${event}:${result ?? ""}`),
+  );
+
+  await processNextTranscriptionJob(worker, { heartbeatIntervalMs: 0 });
+  assert.deepEqual(storageCalls, []);
+  assert.equal(fetchCount, 0);
+  assert.deepEqual(rpcCalls.map(({ name }) => name), ["claim_transcription_job", "fail_transcription_job"]);
+  assert.deepEqual(events, ["transcription_attempt_finished:retry"]);
+});
+
+test("Qwen transport failure uses the retry RPC without exposing response details", async () => {
+  const { client, rpcCalls } = fakeSupabase(claimedRow);
+  const events: string[] = [];
+  const worker = createWorkerDependencies(
+    client,
+    DEFAULT_QWEN_ASR_URL,
+    "qwen-service-secret",
+    async () => new Response("private Qwen diagnostic", { status: 503 }),
+    (event, _jobId, result) => events.push(`${event}:${result ?? ""}`),
+  );
+
+  await processNextTranscriptionJob(worker, { heartbeatIntervalMs: 0 });
+  assert.deepEqual(rpcCalls.map(({ name }) => name), ["claim_transcription_job", "fail_transcription_job"]);
+  assert.deepEqual(events, ["transcription_attempt_finished:retry"]);
+  assert.doesNotMatch(JSON.stringify(events), /private Qwen diagnostic|service-secret/);
+});
+
+test("worker rejects audio above 25 MB and records a safe retry state", async () => {
+  const { client, rpcCalls, storageCalls } = fakeSupabase({ ...claimedRow, audio_size: MAX_AUDIO_BYTES + 1 });
+  const worker = createWorkerDependencies(client, DEFAULT_QWEN_ASR_URL, "qwen-service-secret", async () => {
+    throw new Error("network request must not run");
+  }, () => {});
+
+  await processNextTranscriptionJob(worker, { heartbeatIntervalMs: 0 });
+  assert.deepEqual(storageCalls, []);
+  assert.deepEqual(rpcCalls.map(({ name }) => name), ["claim_transcription_job", "fail_transcription_job"]);
 });

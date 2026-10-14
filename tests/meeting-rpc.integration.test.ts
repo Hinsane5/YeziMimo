@@ -18,6 +18,7 @@ const migrationFiles = [
   "20261009180000_retry_transcription.sql",
   "20261009190000_deferred_audio_cleanup.sql",
   "20261009200000_fix_meeting_edit_jsonb.sql",
+  "20261014120000_qwen_transcription_only.sql",
 ];
 
 const bootstrapSql = `
@@ -186,6 +187,45 @@ test("PostgreSQL job RPCs enforce idempotency, exclusive claims, leases, retries
   } finally {
     if (meetingIds.length) await query(`delete from public.meetings where id in (${meetingIds.map((id) => `'${id}'`).join(",")})`);
     await query(`delete from auth.users where id in ('${ownerId}', '${otherOwnerId}')`);
+  }
+});
+
+test("Qwen completion rejects stale leases, preserves transcript edits, and creates no summary job", {
+  skip: !databaseUrl ? "Set MEETING_TEST_DATABASE_URL to a disposable PostgreSQL database." : false,
+}, async () => {
+  await runMigrations();
+  const ownerId = randomUUID();
+  await query(`insert into auth.users (id) values ('${ownerId}')`);
+  const meetingId = await insertMeeting(ownerId, `rpc-qwen-${randomUUID()}`);
+
+  try {
+    await finalizeAudio(ownerId, meetingId);
+    const [jobId, oldToken] = (await query(claimSql("claim_transcription_job"))).split(":");
+    assert.ok(jobId && oldToken);
+
+    await query(`update public.jobs set lease_until = pg_catalog.now() - interval '1 second' where id = '${jobId}'`);
+    assert.equal(await query(`select public.complete_qwen_transcription_job('${jobId}', '${oldToken}', 'stale transcript')`), "f");
+    const [replacementJobId, replacementToken] = (await query(claimSql("claim_transcription_job"))).split(":");
+    assert.equal(replacementJobId, jobId);
+    assert.ok(replacementToken && replacementToken !== oldToken);
+    assert.equal(await query(`select public.complete_qwen_transcription_job('${jobId}', '${oldToken}', 'stale transcript')`), "f");
+
+    await query(`update public.meetings set edited_transcript = 'Koreksi pengguna' where id = '${meetingId}'`);
+    assert.equal(await query(`select public.complete_qwen_transcription_job('${jobId}', '${replacementToken}', 'Transkrip mentah Qwen')`), "t");
+    assert.equal(await query(`select status || ':' || raw_transcript || ':' || edited_transcript from public.meetings where id = '${meetingId}'`), "ready:Transkrip mentah Qwen:Koreksi pengguna");
+    assert.equal(await query(`select status from public.jobs where id = '${jobId}'`), "completed");
+    assert.equal(await query(`select count(*) from public.jobs where meeting_id = '${meetingId}' and kind = 'summarize'`), "0");
+
+    const duplicateToken = randomUUID();
+    await query(`update public.jobs set status = 'processing', lease_token = '${duplicateToken}', lease_until = pg_catalog.now() + interval '1 minute' where id = '${jobId}'`);
+    assert.equal(await query(`select public.complete_qwen_transcription_job('${jobId}', '${duplicateToken}', 'transkrip berbeda')`), "t");
+    assert.equal(await query(`select raw_transcript || ':' || edited_transcript from public.meetings where id = '${meetingId}'`), "Transkrip mentah Qwen:Koreksi pengguna");
+    assert.equal(await query(`select count(*) from public.jobs where meeting_id = '${meetingId}' and kind = 'summarize'`), "0");
+    assert.equal(await query("select has_function_privilege('authenticated', 'public.complete_qwen_transcription_job(uuid,uuid,text)', 'EXECUTE')"), "f");
+    assert.equal(await query("select has_function_privilege('service_role', 'public.complete_qwen_transcription_job(uuid,uuid,text)', 'EXECUTE')"), "t");
+  } finally {
+    await query(`delete from public.meetings where id = '${meetingId}'`);
+    await query(`delete from auth.users where id = '${ownerId}'`);
   }
 });
 

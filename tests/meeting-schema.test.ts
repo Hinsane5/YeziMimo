@@ -11,6 +11,7 @@ const jobEnqueueRestrictionMigration = readFileSync("supabase/migrations/2026100
 const meetingEditsMigration = readFileSync("supabase/migrations/20261009170000_meeting_edits_and_export.sql", "utf8");
 const retryTranscriptionMigration = readFileSync("supabase/migrations/20261009180000_retry_transcription.sql", "utf8");
 const deferredAudioCleanupMigration = readFileSync("supabase/migrations/20261009190000_deferred_audio_cleanup.sql", "utf8");
+const qwenTranscriptionOnlyMigration = readFileSync("supabase/migrations/20261014120000_qwen_transcription_only.sql", "utf8");
 
 function getPolicySql(name: string) {
   const start = migration.indexOf(`create policy "${name}"`);
@@ -104,6 +105,17 @@ test("worker migration claims jobs atomically with expiring leases and bounded r
   assert.match(transcriptionWorkerMigration, /status = 'failed', error_code = 'transcription_failed'/i);
   assert.match(transcriptionWorkerMigration, /revoke all on function public\.claim_transcription_job[\s\S]*from public, anon, authenticated/i);
   assert.match(transcriptionWorkerMigration, /grant execute on function public\.complete_transcription_job[\s\S]*to service_role/i);
+});
+
+test("Qwen completion is lease scoped, preserves raw and edited transcripts, and skips summary enqueueing", () => {
+  assert.match(qwenTranscriptionOnlyMigration, /create or replace function public\.complete_qwen_transcription_job/i);
+  assert.match(qwenTranscriptionOnlyMigration, /j\.status = 'processing'[\s\S]*j\.lease_token = p_lease_token[\s\S]*j\.lease_until > pg_catalog\.now\(\)/i);
+  assert.match(qwenTranscriptionOnlyMigration, /if v_existing_transcript is null then[\s\S]*set_config\('yezimimo\.transcription_only', 'on', true\)/i);
+  assert.match(qwenTranscriptionOnlyMigration, /set raw_transcript = p_raw_transcript,[\s\S]*status = 'ready'/i);
+  assert.match(qwenTranscriptionOnlyMigration, /set status = 'ready', error_code = null/i);
+  assert.match(qwenTranscriptionOnlyMigration, /current_setting\('yezimimo\.transcription_only', true\) is distinct from 'on'/i);
+  assert.match(qwenTranscriptionOnlyMigration, /revoke all on function public\.complete_qwen_transcription_job[\s\S]*from public, anon, authenticated/i);
+  assert.match(qwenTranscriptionOnlyMigration, /grant execute on function public\.complete_qwen_transcription_job[\s\S]*to service_role/i);
 });
 
 test("structured notes jobs are created atomically, protect evidence, and allow owner-scoped retry", () => {

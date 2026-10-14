@@ -19,25 +19,6 @@ export type WorkerDependencies = {
   log?: (event: string, jobId?: string, result?: string) => void;
 };
 
-export type SummaryJob = {
-  jobId: string;
-  meetingId: string;
-  ownerId: string;
-  transcript: string;
-  attempts: number;
-  leaseToken: string;
-};
-
-export type SummaryWorkerDependencies = {
-  claimJob: () => Promise<SummaryJob | null>;
-  renewLease: (job: SummaryJob) => Promise<boolean>;
-  summarize: (job: SummaryJob, signal: AbortSignal) => Promise<unknown>;
-  completeJob: (job: SummaryJob, notes: unknown) => Promise<boolean>;
-  releaseJob: (job: SummaryJob) => Promise<boolean>;
-  failJob: (job: SummaryJob) => Promise<"retry" | "failed" | "stale">;
-  log?: (event: string, jobId?: string, result?: string) => void;
-};
-
 export type AudioCleanupProcessor = () => Promise<void>;
 
 export type WorkerOnceOptions = {
@@ -119,70 +100,12 @@ export async function processNextTranscriptionJob(
   return true;
 }
 
-export async function processNextSummaryJob(
-  dependencies: SummaryWorkerDependencies,
-  options: WorkerOnceOptions = {},
-): Promise<boolean> {
-  if (options.signal?.aborted) return false;
-  const job = await dependencies.claimJob();
-  if (!job) return false;
-
-  const controller = new AbortController();
-  const abortForShutdown = () => controller.abort();
-  options.signal?.addEventListener("abort", abortForShutdown, { once: true });
-  if (options.signal?.aborted) controller.abort();
-
-  let heartbeatInFlight = false;
-  const heartbeatIntervalMs = options.heartbeatIntervalMs ?? 30_000;
-  const heartbeat = heartbeatIntervalMs > 0
-    ? setInterval(() => {
-        if (heartbeatInFlight || controller.signal.aborted) return;
-        heartbeatInFlight = true;
-        void dependencies.renewLease(job)
-          .then((renewed) => { if (!renewed) controller.abort(); })
-          .catch(() => controller.abort())
-          .finally(() => { heartbeatInFlight = false; });
-      }, heartbeatIntervalMs)
-    : undefined;
-
-  try {
-    if (controller.signal.aborted) throw new Error("worker_stopped");
-    const notes = await dependencies.summarize(job, controller.signal);
-    if (controller.signal.aborted) throw new Error("lease_lost");
-    const completed = await dependencies.completeJob(job, notes);
-    dependencies.log?.(completed ? "summary_completed" : "summary_result_discarded", job.jobId);
-  } catch {
-    if (options.signal?.aborted) {
-      try {
-        const released = await dependencies.releaseJob(job);
-        dependencies.log?.(released ? "summary_shutdown_released" : "summary_shutdown_release_stale", job.jobId);
-      } catch {
-        dependencies.log?.("summary_shutdown_release_unavailable", job.jobId);
-      }
-    } else {
-      try {
-        const result = await dependencies.failJob(job);
-        dependencies.log?.("summary_attempt_finished", job.jobId, result);
-      } catch {
-        dependencies.log?.("summary_state_unavailable", job.jobId);
-      }
-    }
-  } finally {
-    if (heartbeat) clearInterval(heartbeat);
-    options.signal?.removeEventListener("abort", abortForShutdown);
-  }
-
-  return true;
-}
-
 export async function runMeetingWorker(
   transcription: WorkerDependencies,
-  summarization: SummaryWorkerDependencies,
   signal: AbortSignal,
   pollIntervalMs = 5_000,
   cleanupPendingAudio?: AudioCleanupProcessor,
 ) {
-  let preferSummary = false;
   while (!signal.aborted) {
     if (cleanupPendingAudio) {
       try {
@@ -193,19 +116,8 @@ export async function runMeetingWorker(
     }
 
     try {
-      const first = preferSummary
-        ? await processNextSummaryJob(summarization, { signal })
-        : await processNextTranscriptionJob(transcription, { signal });
-      if (first) {
-        preferSummary = !preferSummary;
-        continue;
-      }
-
-      const second = preferSummary
-        ? await processNextTranscriptionJob(transcription, { signal })
-        : await processNextSummaryJob(summarization, { signal });
-      if (!second) await wait(pollIntervalMs, signal);
-      else preferSummary = !preferSummary;
+      const processed = await processNextTranscriptionJob(transcription, { signal });
+      if (!processed) await wait(pollIntervalMs, signal);
     } catch {
       transcription.log?.("worker_queue_unavailable");
       await wait(pollIntervalMs, signal);
