@@ -4,7 +4,7 @@ Panduan ini digunakan untuk menilai kriteria S01–S06 pada [PRD](prd.md#kriteri
 
 ## Status verifikasi
 
-Status saat ini: **TERHALANG (2026-10-13)**. Audit kesiapan lokal pada [inventaris B0.9](plans/b09-readiness.md) belum membuktikan akses proyek Supabase uji, migrasi terpasang, dua akun uji, kredensial OpenAI, serta tiga rekaman berizin dengan transkrip acuan manual. S01–S06 belum diuji dengan layanan sungguhan; status `TERHALANG` di bawah adalah status pelaksanaan pengujian, bukan hasil mutu produk. Jangan menandai B0.9 selesai atau menyatakan S01–S06 lulus sebelum prosedur ini dijalankan dan hasilnya disimpan.
+Status saat ini: **TERHALANG (diperiksa ulang 2026-10-14)**. [Inventaris terbaru](plans/b09-readiness-20261014.md) belum membuktikan akses proyek Supabase uji, migrasi terpasang, dua akun uji, kredensial server/worker, serta tiga rekaman berizin dengan transkrip acuan manual. S01–S06 belum diuji dengan layanan sungguhan; status `TERHALANG` di bawah adalah status pelaksanaan pengujian, bukan hasil mutu produk. Jangan menandai B0.9 selesai atau menyatakan S01–S06 lulus sebelum prosedur ini dijalankan dan hasilnya disimpan.
 
 ## Persiapan
 
@@ -65,12 +65,12 @@ Isi tabel ini setelah pengujian; gunakan `LULUS`, `GAGAL`, atau `TERHALANG`, tan
 
 | Kriteria | Status | Tanggal / reviewer | Referensi bukti | Catatan hasil |
 | --- | --- | --- | --- | --- |
-| S01 | TERHALANG | 2026-10-13 / koordinator Orca | [Inventaris kesiapan](plans/b09-readiness.md) | Alur web–Supabase–worker–OpenAI dan rekaman berizin belum dapat diuji. |
-| S02 | TERHALANG | 2026-10-13 / koordinator Orca | [Inventaris kesiapan](plans/b09-readiness.md) | Akses ke rekaman bersih berizin 5–15 menit, acuan manual, dan hasil ASR belum terverifikasi untuk pengukuran. Alat WER lokal tersedia, belum dipakai pada data penerimaan. |
-| S03 | TERHALANG | 2026-10-13 / koordinator Orca | [Inventaris kesiapan](plans/b09-readiness.md) | Belum ada tiga draf hasil layanan dan acuan berizin untuk review dukungan fakta. |
-| S04 | TERHALANG | 2026-10-13 / koordinator Orca | [Inventaris kesiapan](plans/b09-readiness.md) | Proyek Supabase uji, migrasi, serta dua akun terpisah belum terverifikasi. |
-| S05 | TERHALANG | 2026-10-13 / koordinator Orca | [Inventaris kesiapan](plans/b09-readiness.md) | Lingkungan layanan uji dan kredensial provider untuk skenario gagal lalu retry belum tersedia. |
-| S06 | TERHALANG | 2026-10-13 / koordinator Orca | [Inventaris kesiapan](plans/b09-readiness.md) | Hasil rapat tersimpan pada proyek uji belum tersedia untuk pemeriksaan edit setelah refresh. |
+| S01 | TERHALANG | 2026-10-14 / koordinator Orca | [Inventaris terbaru](plans/b09-readiness-20261014.md) | Web lokal merespons, tetapi alur web–Supabase–worker–OpenAI dan rekaman berizin belum dapat diuji. |
+| S02 | TERHALANG | 2026-10-14 / koordinator Orca | [Inventaris terbaru](plans/b09-readiness-20261014.md) | Akses ke rekaman bersih berizin 5–15 menit, acuan manual, dan hasil ASR belum terverifikasi untuk pengukuran. |
+| S03 | TERHALANG | 2026-10-14 / koordinator Orca | [Inventaris terbaru](plans/b09-readiness-20261014.md) | Belum ada tiga draf hasil layanan dan acuan berizin untuk review dukungan fakta. |
+| S04 | TERHALANG | 2026-10-14 / koordinator Orca | [Inventaris terbaru](plans/b09-readiness-20261014.md) | Proyek Supabase uji, penerapan migrasi, serta dua akun terpisah belum terverifikasi. |
+| S05 | TERHALANG | 2026-10-14 / koordinator Orca | [Inventaris terbaru](plans/b09-readiness-20261014.md) | Lingkungan layanan uji dan kredensial provider untuk skenario gagal lalu retry belum tersedia. |
+| S06 | TERHALANG | 2026-10-14 / koordinator Orca | [Inventaris terbaru](plans/b09-readiness-20261014.md) | Hasil rapat tersimpan pada proyek uji belum tersedia untuk pemeriksaan edit setelah refresh. |
 
 | Rekaman | Izin dikonfirmasi | Durasi / ukuran | Kondisi | S / D / I / N | WER | Catatan kesesuaian notulen |
 | --- | --- | --- | --- | --- | --- | --- |

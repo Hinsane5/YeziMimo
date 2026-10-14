@@ -6,6 +6,8 @@ Nilai S01–S06 dengan aplikasi, Supabase, OpenAI, worker, dan tiga rekaman Baha
 
 **Pembaruan 2026-10-13:** pelaksanaan penerimaan **TERHALANG**. [Audit kesiapan](b09-readiness.md) belum dapat membuktikan proyek Supabase uji beserta migrasi dan dua akun, kredensial layanan lengkap, atau tiga rekaman berizin dengan acuan manual. Seluruh S01–S06 tercatat `TERHALANG` sebagai status pengujian pada lembar hasil; tidak satu pun dinilai lulus/gagal. Checkbox tetap terbuka dan plan berikutnya belum aktif.
 
+**Pemeriksaan ulang 2026-10-14:** [inventaris terbaru](b09-readiness-20261014.md) menemukan web lokal tersedia di port 3001, sedangkan worker dan kredensial server/AI belum tersedia; proyek Supabase uji, dua akun, migrasi terpasang, dan rekaman berizin belum terverifikasi. S01–S06 tetap `TERHALANG`, dan tidak ada checkbox gerbang yang ditutup. Artefak model Qwen di SSD tidak mengubah status B0.9 atau mengaktifkan B1.5–B1.8.
+
 ## Temuan tes database lokal: B0.7 dan B0.8
 
 Tes RPC pada PostgreSQL lokal sekali pakai (tanpa data rapat nyata atau layanan eksternal) menjalankan 82 tes: 80 lulus dan 2 gagal pada 2026-10-13. Ini bukan hasil penerimaan S01–S06. Sesuai aturan temuan B0.9, ID asal berikut ditambahkan ke plan aktif sebelum perbaikan didelegasikan:
