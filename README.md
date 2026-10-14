@@ -47,6 +47,14 @@ Sebelum membuat worktree pekerja, siapkan commit dasar yang memuat dokumen dan a
 
 ## Menjalankan aplikasi lokal
 
+### Uji aktif B0.10: transkripsi Qwen saja
+
+[Plan B0.10](docs/plans/active-qwen-transcription-trial.md) memakai model dasar Qwen3-ASR-0.6B pada host lokal untuk transkrip saja. Worker aktif tidak memakai `OPENAI_API_KEY`, tidak memanggil OpenAI, dan tidak membuat notulen. B0.9/S01–S06 lama tetap `TERHALANG`; [T01–T06](docs/qwen-transcription-acceptance.md) menentukan bukti uji baru. Siapkan 11 migrasi berurutan, termasuk `supabase/migrations/20261014120000_qwen_transcription_only.sql` setelah sepuluh berkas di bawah.
+
+Simpan URL proyek, publishable key, service role/secret key, serta `QWEN_ASR_SERVICE_TOKEN` dalam `.env.local` yang diabaikan Git. `QWEN_ASR_URL` harus menunjuk ke `http://127.0.0.1:8765/transcribe`. `OPENAI_API_KEY` boleh kosong untuk B0.10. Isi token langsung di file lokal, jangan lewat chat, log, atau Git. Jalankan service sesuai [petunjuk service](services/qwen-asr/README.md), lalu `npm run dev` dan `npm run worker` pada proses terpisah. Model pada SSD dan runtime Python perlu tersedia di host yang menjalankan service. Status aplikasi dan model hanya boleh disebut bekerja setelah audio sintetis/berizin benar-benar diproses lewat aplikasi.
+
+Bagian berikut mendokumentasikan alur MVP lama yang memakai OpenAI; konfigurasi dan uji B0.10 di atas yang berlaku untuk percobaan sekarang.
+
 Persyaratan: Node.js 20.9 atau lebih baru dan npm untuk web. Worker memakai `--env-file-if-exists` dan memerlukan Node.js 20.19+ (atau versi 22.9+).
 
 ```bash

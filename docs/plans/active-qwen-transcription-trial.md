@@ -25,3 +25,5 @@ Pekerja tidak menerima kunci, audio, atau transkrip berizin melalui prompt Orca.
 - [ ] T01–T06 dinilai dengan alur aplikasi nyata dan bukti privat. Tandai `GAGAL` atau `TERHALANG` apa adanya; jangan menyebut B0.10 terintegrasi/lulus hanya dari lint atau tes tiruan.
 
 Gerbang B0.9 tidak berubah. Setelah uji B0.10, koordinator dan pemilik memutuskan langkah berikutnya secara eksplisit; tidak ada aktivasi otomatis B1.5–B1.8.
+
+**Kesiapan 2026-10-14:** dua akun sintetis berhasil dibuat dan login Supabase Auth 2/2. Kunci server yang dimasukkan pemilik langsung ke `.env.local` dapat membaca proyek uji dan bucket private tanpa nilai rahasia dicetak. Migrasi B0.10 dilaporkan berhasil oleh pemilik; RPC baru terhubung dan menolak job acak yang tidak ada. Tes lokal Node/PostgreSQL 17 lulus 85/85; bukti ini belum menutup checkbox inferensi atau alur aplikasi.
