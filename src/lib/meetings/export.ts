@@ -1,23 +1,29 @@
 import type { MeetingNotesDraft } from "@/lib/meetings/notes";
 import { formatSegmentTimestamp, formatSpeakerSegmentsAsText, type SpeakerSegment } from "@/lib/meetings/speaker-segments";
 
+export const DRAFT_EXPORT_NOTICE = "Draf — periksa sebelum digunakan.";
+
 export type MeetingExportData = {
   title: string;
   meetingDate: string;
   notes: MeetingNotesDraft;
+  transcript?: string | null;
   speakerSegments?: SpeakerSegment[] | null;
 };
 
-function dateLabel(date: string) {
+export function formatMeetingDateLabel(date: string) {
   const parsed = new Date(`${date}T00:00:00.000Z`);
   return Number.isNaN(parsed.valueOf())
     ? date
     : parsed.toLocaleDateString("id-ID", { dateStyle: "long", timeZone: "UTC" });
 }
 
-function actionItemLabel(item: MeetingNotesDraft["action_items"][number]) {
+export function formatActionItemLabel(item: MeetingNotesDraft["action_items"][number]) {
   return `${item.task} (Penanggung jawab: ${item.owner || "Belum disebut"}; Tenggat: ${item.due_date || "Belum disebut"})`;
 }
+
+const dateLabel = formatMeetingDateLabel;
+const actionItemLabel = formatActionItemLabel;
 
 export function buildMeetingMarkdown({ title, meetingDate, notes, speakerSegments }: MeetingExportData) {
   const decisions = notes.decisions.length

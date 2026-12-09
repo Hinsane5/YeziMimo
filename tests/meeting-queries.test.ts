@@ -12,6 +12,7 @@ function makeClient(result: { data: unknown; error: unknown | null }) {
   const query = {
     select(...args: unknown[]) { calls.push(["select", ...args]); return query; },
     eq(...args: unknown[]) { calls.push(["eq", ...args]); return query; },
+    or(...args: unknown[]) { calls.push(["or", ...args]); return query; },
     order(...args: unknown[]) { calls.push(["order", ...args]); return Promise.resolve(result); },
     insert(...args: unknown[]) { calls.push(["insert", ...args]); return query; },
     delete() { calls.push(["delete"]); return query; },
@@ -30,6 +31,21 @@ test("meeting list query always scopes results to the verified owner", async () 
   assert.deepEqual(await listMeetingsForOwner(client, "owner-1"), result);
   assert.ok(calls.some(([method, column, value]) => method === "eq" && column === "owner_id" && value === "owner-1"));
   assert.ok(calls.some(([method, ...args]) => method === "order" && args[0] === "created_at"));
+  assert.ok(!calls.some(([method]) => method === "or"));
+});
+
+test("meeting list search scopes to verified owner and sanitizes filter syntax", async () => {
+  const result = { data: [{ id: "meeting-2" }], error: null };
+  const { client, calls } = makeClient(result);
+
+  assert.deepEqual(await listMeetingsForOwner(client, "owner-1", "  koordinasi, (100%)_tim  "), result);
+  assert.ok(calls.some(([method, column, value]) => method === "eq" && column === "owner_id" && value === "owner-1"));
+  const orCall = calls.find(([method]) => method === "or");
+  assert.ok(orCall, "expected an .or() search filter");
+  const filter = String(orCall[1]);
+  assert.match(filter, /title\.ilike\.%koordinasi 100 tim%/);
+  assert.match(filter, /edited_transcript\.ilike\.%koordinasi 100 tim%/);
+  assert.match(filter, /raw_transcript\.ilike\.%koordinasi 100 tim%/);
 });
 
 test("meeting detail query requires both the meeting id and owner id", async () => {

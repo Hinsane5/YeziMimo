@@ -269,6 +269,9 @@ h1 { max-width: 600px; margin: 0; color: #183e38; font-family: Georgia, "Times N
 .meeting-export-links a { color: #42724d; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .meeting-export-links a:hover { color: #274c32; }
 .meeting-edit-form button:focus-visible,.remove-note-button:focus-visible { outline: 3px solid rgba(91,137,99,.35); outline-offset: 2px; }
+.meeting-search-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.meeting-search-form input[type="search"] { flex: 1 1 220px; min-width: 0; padding: 9px 12px; border: 1px solid #d5ddd3; border-radius: 9px; background: #fff; color: #223527; font: inherit; font-size: 12px; }
+.meeting-search-form input[type="search"]:focus { border-color: #78977b; box-shadow: 0 0 0 3px rgba(91,137,99,.13); outline: none; }
 
 @media (max-width: 620px) {
   .editable-note-fields { grid-template-columns: 1fr; }

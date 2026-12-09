@@ -1,4 +1,5 @@
 import { buildMeetingMarkdown, buildMeetingText } from "@/lib/meetings/export";
+import { buildMeetingDocx, buildMeetingPdf } from "@/lib/meetings/export-documents";
 import { isMeetingNotesDraft } from "@/lib/meetings/notes";
 import { parseSpeakerSegments } from "@/lib/meetings/speaker-segments";
 import { isMeetingId } from "@/lib/meetings/validation";
@@ -8,9 +9,20 @@ type ExportMeeting = {
   title: string;
   meeting_date: string;
   notes_json: unknown;
+  raw_transcript?: string | null;
+  edited_transcript?: string | null;
   raw_speaker_segments?: unknown;
   edited_speaker_segments?: unknown;
 };
+
+type ExportFormat = "markdown" | "text" | "pdf" | "docx";
+type ExportExtension = "md" | "txt" | "pdf" | "docx";
+
+const SUPPORTED_FORMATS = new Set<string>(["markdown", "text", "pdf", "docx"]);
+
+function isExportFormat(value: string | null): value is ExportFormat {
+  return value !== null && SUPPORTED_FORMATS.has(value);
+}
 
 export type MeetingExportDependencies = {
   getVerifiedUser: () => Promise<ExportUser | null>;
@@ -24,7 +36,7 @@ function notFound() {
   return new Response("Not found", { status: 404, headers: { "Cache-Control": "private, no-store" } });
 }
 
-function makeFilename(title: string, extension: "md" | "txt") {
+function makeFilename(title: string, extension: ExportExtension) {
   const encoded = encodeURIComponent(`${title}.${extension}`).replace(/[!'()*]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);
   return `attachment; filename="notulen.${extension}"; filename*=UTF-8''${encoded}`;
 }
@@ -37,7 +49,7 @@ export function createMeetingExportHandler(dependencies: MeetingExportDependenci
     }
 
     const format = new URL(request.url).searchParams.get("format");
-    if (!isMeetingId(meetingId) || (format !== "markdown" && format !== "text")) {
+    if (!isMeetingId(meetingId) || !isExportFormat(format)) {
       return notFound();
     }
 
@@ -50,17 +62,40 @@ export function createMeetingExportHandler(dependencies: MeetingExportDependenci
       const speakerSegments =
         parseSpeakerSegments(data.edited_speaker_segments) ??
         parseSpeakerSegments(data.raw_speaker_segments);
+      const transcript = data.edited_transcript ?? data.raw_transcript ?? null;
       const exportData = {
         title: data.title,
         meetingDate: data.meeting_date,
         notes: data.notes_json,
+        transcript,
         speakerSegments,
       };
-      const extension = format === "markdown" ? "md" : "txt";
-      const body = format === "markdown" ? buildMeetingMarkdown(exportData) : buildMeetingText(exportData);
-      return new Response(body, {
+
+      let body: string | Uint8Array;
+      let contentType: string;
+      let extension: ExportExtension;
+
+      if (format === "markdown") {
+        body = buildMeetingMarkdown(exportData);
+        contentType = "text/markdown; charset=utf-8";
+        extension = "md";
+      } else if (format === "text") {
+        body = buildMeetingText(exportData);
+        contentType = "text/plain; charset=utf-8";
+        extension = "txt";
+      } else if (format === "pdf") {
+        body = buildMeetingPdf(exportData);
+        contentType = "application/pdf";
+        extension = "pdf";
+      } else {
+        body = buildMeetingDocx(exportData);
+        contentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        extension = "docx";
+      }
+
+      return new Response(body as BodyInit, {
         headers: {
-          "Content-Type": format === "markdown" ? "text/markdown; charset=utf-8" : "text/plain; charset=utf-8",
+          "Content-Type": contentType,
           "Content-Disposition": makeFilename(data.title, extension),
           "Cache-Control": "private, no-store",
           "X-Content-Type-Options": "nosniff",

@@ -160,6 +160,8 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
                       <span>Unduh notulen:</span>
                       <a href={`/api/meetings/${meeting.id}/export?format=markdown`}>Markdown</a>
                       <a href={`/api/meetings/${meeting.id}/export?format=text`}>Teks UTF-8</a>
+                      <a href={`/api/meetings/${meeting.id}/export?format=pdf`}>PDF</a>
+                      <a href={`/api/meetings/${meeting.id}/export?format=docx`}>DOCX</a>
                     </nav>
                   </div>
                 ) : meeting.notes_json ? (

@@ -2,13 +2,13 @@ import Link from "next/link";
 import { createMeeting } from "@/app/meetings/actions";
 import { requireVerifiedUser } from "@/lib/auth";
 import { getMeetingStatusLabel } from "@/lib/meetings/validation";
-import { listMeetingsForOwner } from "@/lib/meetings/queries";
+import { listMeetingsForOwner, normalizeMeetingSearchQuery } from "@/lib/meetings/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 type MeetingsPageProps = {
-  searchParams: Promise<{ error?: string; status?: string }>;
+  searchParams: Promise<{ error?: string; status?: string; q?: string }>;
 };
 
 function getErrorMessage(error: string | undefined) {
@@ -24,12 +24,14 @@ function getErrorMessage(error: string | undefined) {
 export default async function MeetingsPage({ searchParams }: MeetingsPageProps) {
   const user = await requireVerifiedUser();
   const params = await searchParams;
+  const rawQuery = typeof params.q === "string" ? params.q.trim() : "";
+  const activeQuery = normalizeMeetingSearchQuery(rawQuery);
   let meetings: Array<{ id: string; title: string; meeting_date: string; status: string; created_at: string }> = [];
   let loadFailed = false;
 
   try {
     const supabase = await createSupabaseServerClient();
-    const { data, error } = await listMeetingsForOwner(supabase, user.id);
+    const { data, error } = await listMeetingsForOwner(supabase, user.id, activeQuery);
 
     if (error) {
       loadFailed = true;
@@ -70,6 +72,22 @@ export default async function MeetingsPage({ searchParams }: MeetingsPageProps) 
         <span className="meeting-count">{meetings.length} rapat</span>
       </div>
 
+      <search>
+        <form className="meeting-search-form" method="GET" action="/meetings">
+          <label className="sr-only" htmlFor="meeting-search">Cari judul atau isi transkrip rapat</label>
+          <input
+            id="meeting-search"
+            name="q"
+            type="search"
+            defaultValue={rawQuery}
+            maxLength={120}
+            placeholder="Cari judul atau isi transkrip rapat..."
+          />
+          <button className="quiet-button" type="submit">Cari</button>
+          {rawQuery ? <Link className="quiet-button" href="/meetings">Reset</Link> : null}
+        </form>
+      </search>
+
       {loadFailed ? (
         <div className="notice-card" role="status">
           <h3>Daftar rapat belum dapat dimuat</h3>
@@ -78,8 +96,12 @@ export default async function MeetingsPage({ searchParams }: MeetingsPageProps) 
       ) : meetings.length === 0 ? (
         <div className="private-empty-state compact-empty-state">
           <span className="empty-state-icon" aria-hidden="true">✳</span>
-          <h2>Belum ada rapat</h2>
-          <p>Rapat yang kamu buat akan tersimpan di sini dan hanya dapat dilihat oleh akunmu.</p>
+          <h2>{activeQuery ? "Tidak ada rapat yang cocok" : "Belum ada rapat"}</h2>
+          <p>
+            {activeQuery
+              ? `Tidak ditemukan rapat milikmu yang cocok dengan "${activeQuery}".`
+              : "Rapat yang kamu buat akan tersimpan di sini dan hanya dapat dilihat oleh akunmu."}
+          </p>
         </div>
       ) : (
         <ul className="meeting-list">

@@ -56,6 +56,65 @@ test("meeting export returns UTF-8 plain text for the text format", async () => 
   assert.match(await response.text(), /^Rapat desain/m);
 });
 
+test("meeting export returns PDF with latest edited transcript and draft warning", async () => {
+  const handler = createMeetingExportHandler({
+    async getVerifiedUser() { return { id: "owner-1" }; },
+    async getMeetingForOwner() {
+      return {
+        data: {
+          ...meeting,
+          raw_transcript: "Transkrip mentah lama.",
+          edited_transcript: "Revisi transkrip terbaru yang disetujui.",
+        },
+        error: false,
+      };
+    },
+  });
+
+  const response = await handler(request("pdf"), meetingId);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "application/pdf");
+  assert.match(response.headers.get("content-disposition") ?? "", /filename="notulen\.pdf"/);
+  assert.match(response.headers.get("content-disposition") ?? "", /filename\*=UTF-8''Rapat%20desain\.pdf/);
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  const body = Buffer.from(await response.arrayBuffer()).toString("latin1");
+  assert.ok(body.startsWith("%PDF-1.4\n"));
+  assert.match(body, /Draf .* periksa sebelum digunakan/);
+  assert.match(body, /Revisi transkrip terbaru yang disetujui/);
+  assert.doesNotMatch(body, /Transkrip mentah lama/);
+});
+
+test("meeting export returns DOCX archive with private download headers", async () => {
+  const handler = createMeetingExportHandler({
+    async getVerifiedUser() { return { id: "owner-1" }; },
+    async getMeetingForOwner() {
+      return {
+        data: {
+          ...meeting,
+          raw_transcript: "Transkrip mentah.",
+          edited_transcript: null,
+        },
+        error: false,
+      };
+    },
+  });
+
+  const response = await handler(request("docx"), meetingId);
+  assert.equal(response.status, 200);
+  assert.equal(
+    response.headers.get("content-type"),
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  );
+  assert.match(response.headers.get("content-disposition") ?? "", /filename="notulen\.docx"/);
+  assert.match(response.headers.get("content-disposition") ?? "", /filename\*=UTF-8''Rapat%20desain\.docx/);
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  assert.equal(bytes[0], 0x50);
+  assert.equal(bytes[1], 0x4b);
+});
+
 test("meeting export hides missing, foreign, invalid, and unavailable drafts", async () => {
   let reads = 0;
   const handler = createMeetingExportHandler({

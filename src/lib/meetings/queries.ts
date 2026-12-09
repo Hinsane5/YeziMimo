@@ -1,11 +1,35 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export function listMeetingsForOwner(supabase: SupabaseClient, ownerId: string) {
-  return supabase
+const MAX_SEARCH_QUERY_LENGTH = 120;
+
+export function normalizeMeetingSearchQuery(rawQuery: string | undefined | null): string {
+  if (!rawQuery) return "";
+  return rawQuery
+    .replace(/[,()%_\\]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_SEARCH_QUERY_LENGTH);
+}
+
+export function listMeetingsForOwner(
+  supabase: SupabaseClient,
+  ownerId: string,
+  searchQuery?: string | null,
+) {
+  let query = supabase
     .from("meetings")
     .select("id, title, meeting_date, status, created_at")
-    .eq("owner_id", ownerId)
-    .order("created_at", { ascending: false });
+    .eq("owner_id", ownerId);
+
+  const normalized = normalizeMeetingSearchQuery(searchQuery);
+  if (normalized) {
+    const pattern = `%${normalized}%`;
+    query = query.or(
+      `title.ilike.${pattern},edited_transcript.ilike.${pattern},raw_transcript.ilike.${pattern}`,
+    );
+  }
+
+  return query.order("created_at", { ascending: false });
 }
 
 export function getMeetingForOwner(supabase: SupabaseClient, meetingId: string, ownerId: string) {
