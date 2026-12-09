@@ -6,6 +6,12 @@ import { verifyRealtimeTicket } from "./ticket";
 
 const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const DEFAULT_MAX_CHUNK_BYTES = 4 * 1024 * 1024; // 4 MB per live chunk
+const OPCODE_CONTINUATION = 0x0;
+const OPCODE_TEXT = 0x1;
+const OPCODE_BINARY = 0x2;
+const OPCODE_CLOSE = 0x8;
+const OPCODE_PING = 0x9;
+const OPCODE_PONG = 0xa;
 
 export type RealtimeTranscribeFn = (input: {
   audio: ArrayBuffer;
@@ -55,21 +61,22 @@ function encodeServerFrame(opcode: number, payload: Buffer): Buffer {
 function sendJson(socket: Duplex, payload: Record<string, unknown>) {
   if (socket.destroyed || !socket.writable) return;
   const data = Buffer.from(JSON.stringify(payload), "utf8");
-  socket.write(encodeServerFrame(0x1, data));
+  socket.write(encodeServerFrame(OPCODE_TEXT, data));
 }
 
 function sendClose(socket: Duplex) {
   if (socket.destroyed || !socket.writable) return;
-  socket.write(encodeServerFrame(0x8, Buffer.alloc(0)));
+  socket.write(encodeServerFrame(OPCODE_CLOSE, Buffer.alloc(0)));
   socket.end();
 }
 
 function sendPong(socket: Duplex, payload: Buffer) {
   if (socket.destroyed || !socket.writable) return;
-  socket.write(encodeServerFrame(0xa, payload));
+  socket.write(encodeServerFrame(OPCODE_PONG, payload));
 }
 
 type DecodedFrame = {
+  fin: boolean;
   opcode: number;
   payload: Buffer;
   bytesConsumed: number;
@@ -79,6 +86,7 @@ function tryDecodeFrame(buffer: Buffer, maxPayloadBytes: number): DecodedFrame |
   if (buffer.length < 2) return "incomplete";
   const firstByte = buffer[0];
   const secondByte = buffer[1];
+  const fin = (firstByte & 0x80) !== 0;
   const opcode = firstByte & 0x0f;
   const masked = (secondByte & 0x80) !== 0;
   let payloadLen = secondByte & 0x7f;
@@ -111,7 +119,7 @@ function tryDecodeFrame(buffer: Buffer, maxPayloadBytes: number): DecodedFrame |
     payload[i] = maskedPayload[i] ^ maskKey[i & 3];
   }
 
-  return { opcode, payload, bytesConsumed: totalLen };
+  return { fin, opcode, payload, bytesConsumed: totalLen };
 }
 
 function rejectUpgrade(socket: Duplex, statusLine: string) {
@@ -188,6 +196,9 @@ export async function createRealtimeGatewayServer(
     options.onLog?.("ws_connected", { meetingId: verified.payload.meetingId });
 
     let incomingBuffer: Buffer = head.length > 0 ? Buffer.from(head) : Buffer.alloc(0);
+    let fragmentedOpcode: number | null = null;
+    let fragmentedChunks: Buffer[] = [];
+    let fragmentedBytes = 0;
     let busy = false;
     let seq = 0;
     let currentMimeType = "audio/webm";
@@ -244,17 +255,46 @@ export async function createRealtimeGatewayServer(
 
         incomingBuffer = incomingBuffer.subarray(decoded.bytesConsumed);
 
-        if (decoded.opcode === 0x8) {
+        if (decoded.opcode === OPCODE_CLOSE) {
           sendClose(socket);
           return;
         }
-        if (decoded.opcode === 0x9) {
+        if (decoded.opcode === OPCODE_PING) {
           sendPong(socket, decoded.payload);
           continue;
         }
-        if (decoded.opcode === 0x1) {
+
+        let messageOpcode = decoded.opcode;
+        let messagePayload = decoded.payload;
+
+        if (decoded.opcode === OPCODE_CONTINUATION) {
+          if (fragmentedOpcode === null) {
+            sendClose(socket);
+            return;
+          }
+          fragmentedBytes += decoded.payload.length;
+          if (fragmentedBytes > maxChunkBytes) {
+            sendJson(socket, { type: "error", code: "chunk_too_large" });
+            sendClose(socket);
+            return;
+          }
+          fragmentedChunks.push(decoded.payload);
+          if (!decoded.fin) continue;
+          messageOpcode = fragmentedOpcode;
+          messagePayload = Buffer.concat(fragmentedChunks);
+          fragmentedOpcode = null;
+          fragmentedChunks = [];
+          fragmentedBytes = 0;
+        } else if (!decoded.fin) {
+          fragmentedOpcode = decoded.opcode;
+          fragmentedChunks = [decoded.payload];
+          fragmentedBytes = decoded.payload.length;
+          continue;
+        }
+
+        if (messageOpcode === OPCODE_TEXT) {
           try {
-            const msg = JSON.parse(decoded.payload.toString("utf8")) as {
+            const msg = JSON.parse(messagePayload.toString("utf8")) as {
               type?: string;
               mimeType?: string;
             };
@@ -266,8 +306,8 @@ export async function createRealtimeGatewayServer(
           }
           continue;
         }
-        if (decoded.opcode === 0x2 && decoded.payload.length > 0) {
-          void processAudioFrame(decoded.payload);
+        if (messageOpcode === OPCODE_BINARY && messagePayload.length > 0) {
+          void processAudioFrame(messagePayload);
         }
       }
     };

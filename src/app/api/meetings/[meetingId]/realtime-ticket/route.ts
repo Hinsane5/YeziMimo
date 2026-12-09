@@ -17,7 +17,8 @@ export async function POST(_request: Request, { params }: RealtimeTicketRouteCon
       const { data, error } = await lookupMeetingForOwner(supabase, id, ownerId);
       return { data: data ? { id: data.id } : null, error: Boolean(error) };
     },
-    ticketSecret: process.env.REALTIME_TICKET_SECRET ?? process.env.QWEN_ASR_SERVICE_TOKEN,
+    ticketSecret:
+      process.env.REALTIME_TICKET_SECRET?.trim() || process.env.QWEN_ASR_SERVICE_TOKEN?.trim(),
     wsUrl: process.env.NEXT_PUBLIC_REALTIME_WS_URL || DEFAULT_REALTIME_WS_URL,
   });
 

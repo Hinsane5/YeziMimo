@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Upload } from "tus-js-client";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { AudioUploadRequestError, getAudioUploadFailureMessage } from "@/lib/audio/user-messages";
@@ -92,31 +92,28 @@ export function AudioCapturePanel({ meetingId }: { meetingId: string }) {
     return () => URL.revokeObjectURL(previewUrl);
   }, [previewUrl]);
 
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      if (durationTimerRef.current) clearInterval(durationTimerRef.current);
-      if (wsRef.current) {
-        wsRef.current.close();
-        wsRef.current = null;
-      }
-      if (recorderRef.current?.state === "recording") recorderRef.current.stop();
-      streamRef.current?.getTracks().forEach((track) => { track.stop(); });
-    };
-  }, []);
-
-  function clearPreview() {
-    setSelectedFile(null);
-    setPreviewUrl(null);
-  }
-
-  function closeLiveSocket() {
+  const closeLiveSocket = useCallback(() => {
     if (wsRef.current) {
       wsRef.current.close();
       wsRef.current = null;
     }
     liveChunkBufferRef.current = [];
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (durationTimerRef.current) clearInterval(durationTimerRef.current);
+      closeLiveSocket();
+      if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+      streamRef.current?.getTracks().forEach((track) => { track.stop(); });
+    };
+  }, [closeLiveSocket]);
+
+  function clearPreview() {
+    setSelectedFile(null);
+    setPreviewUrl(null);
   }
 
   async function connectLivePreview(mimeType: string) {

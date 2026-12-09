@@ -161,9 +161,13 @@ QWEN_ASR_URL=http://127.0.0.1:8765/transcribe
 QWEN_ASR_SERVICE_TOKEN=
 OLLAMA_URL=http://127.0.0.1:11434/api/chat
 OLLAMA_NOTES_MODEL=llama3.2
+NEXT_PUBLIC_REALTIME_WS_URL=ws://127.0.0.1:8766/ws
+REALTIME_WS_HOST=127.0.0.1
+REALTIME_WS_PORT=8766
+REALTIME_TICKET_SECRET=
 ```
 
-Proyek tidak menggunakan `OPENAI_API_KEY`. `QWEN_ASR_URL` dan `OLLAMA_URL` dibatasi pada alamat loopback lokal. Server dan worker menampilkan kesalahan konfigurasi bila layanan dipakai tanpa variabel wajib, tanpa membuat hasil palsu.
+Proyek tidak menggunakan `OPENAI_API_KEY`. `QWEN_ASR_URL`, `OLLAMA_URL`, dan `NEXT_PUBLIC_REALTIME_WS_URL` dibatasi pada alamat loopback lokal. Gateway pratinjau transkripsi langsung (B1.3) dijalankan melalui `npm run ws`. Server dan worker menampilkan kesalahan konfigurasi bila layanan dipakai tanpa variabel wajib, tanpa membuat hasil palsu.
 
 ## Referensi teknis
 
