@@ -8,7 +8,10 @@ Never calls external APIs and never infers real speaker identities.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import io
 from pathlib import Path
+import shutil
+import subprocess
 from typing import Callable
 
 import numpy as np
@@ -24,15 +27,53 @@ class RawSpeechRegion:
     end_sec: float
 
 
+def _decode_with_ffmpeg(audio_path: Path) -> tuple[np.ndarray, int] | None:
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        return None
+    try:
+        completed = subprocess.run(
+            [
+                ffmpeg,
+                "-v",
+                "error",
+                "-i",
+                str(audio_path),
+                "-vn",
+                "-ac",
+                "1",
+                "-ar",
+                "16000",
+                "-f",
+                "wav",
+                "pipe:1",
+            ],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=30,
+            check=True,
+        )
+        if not completed.stdout:
+            return None
+        samples, sample_rate = sf.read(io.BytesIO(completed.stdout), dtype="float32", always_2d=True)
+        if samples.size == 0 or sample_rate <= 0:
+            return None
+        mono = np.mean(samples, axis=1, dtype=np.float32)
+        return mono, int(sample_rate)
+    except Exception:
+        return None
+
+
 def _load_mono_audio(audio_path: Path) -> tuple[np.ndarray, int] | None:
     try:
         samples, sample_rate = sf.read(str(audio_path), dtype="float32", always_2d=True)
+        if samples.size > 0 and sample_rate > 0:
+            mono = np.mean(samples, axis=1, dtype=np.float32)
+            return mono, int(sample_rate)
     except Exception:
-        return None
-    if samples.size == 0 or sample_rate <= 0:
-        return None
-    mono = np.mean(samples, axis=1, dtype=np.float32)
-    return mono, int(sample_rate)
+        pass
+    return _decode_with_ffmpeg(audio_path)
 
 
 def _detect_speech_regions(

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import io
 import json
+import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -73,6 +75,39 @@ class DiarizationTests(unittest.TestCase):
         self.assertEqual(segments[1]["speaker"], "Pembicara 2")
         self.assertEqual(segments[2]["speaker"], "Pembicara 1")
         self.assertEqual([s["text"] for s in segments], ["Segmen 1", "Segmen 2", "Segmen 3"])
+
+    def test_diarize_and_transcribe_supports_mp3_and_mp4_containers(self) -> None:
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            self.skipTest("ffmpeg is not available")
+
+        wav_bytes = _make_synthetic_two_speaker_wav()
+        with tempfile.TemporaryDirectory() as tmp:
+            wav_path = Path(tmp) / "meeting.wav"
+            wav_path.write_bytes(wav_bytes)
+
+            for extension, codec_args in (
+                (".mp3", ["-c:a", "libmp3lame", "-b:a", "128k"]),
+                (".m4a", ["-c:a", "aac", "-b:a", "128k"]),
+            ):
+                with self.subTest(extension=extension):
+                    encoded_path = Path(tmp) / f"meeting{extension}"
+                    subprocess.run(
+                        [ffmpeg, "-y", "-v", "error", "-i", str(wav_path), *codec_args, str(encoded_path)],
+                        check=True,
+                    )
+                    counter = 0
+
+                    def fake_transcribe(_slice: Path) -> str:
+                        nonlocal counter
+                        counter += 1
+                        return f"Segmen {counter}"
+
+                    segments = diarize_and_transcribe(encoded_path, fake_transcribe, temp_dir=tmp)
+                    self.assertEqual(len(segments), 3)
+                    self.assertEqual(segments[0]["speaker"], "Pembicara 1")
+                    self.assertEqual(segments[1]["speaker"], "Pembicara 2")
+                    self.assertEqual(segments[2]["speaker"], "Pembicara 1")
 
     def test_http_transcribe_returns_speaker_segments(self) -> None:
         model = FakeMultiTurnModel()
