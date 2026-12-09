@@ -113,7 +113,7 @@ def _load_model() -> object:
         raise RuntimeError("local model could not be loaded") from exc
 
 
-def _transcribe(model: object, audio_path: Path) -> str:
+def _transcribe_single(model: object, audio_path: Path) -> str:
     results = model.transcribe(audio=str(audio_path), language=None)  # type: ignore[attr-defined]
     if not results:
         raise RuntimeError("model returned no result")
@@ -121,6 +121,32 @@ def _transcribe(model: object, audio_path: Path) -> str:
     if not isinstance(text, str):
         raise RuntimeError("model returned an invalid result")
     return text
+
+
+def _transcribe(
+    model: object,
+    audio_path: Path,
+    *,
+    temp_dir: str | None = None,
+) -> tuple[str, list[dict[str, object]] | None]:
+    try:
+        from diarization import diarize_and_transcribe
+
+        segments = diarize_and_transcribe(
+            audio_path,
+            lambda slice_path: _transcribe_single(model, slice_path),
+            temp_dir=temp_dir,
+        )
+        if segments:
+            combined_text = " ".join(str(seg["text"]) for seg in segments).strip()
+            if combined_text:
+                return combined_text, segments
+    except Exception:
+        # Graceful fallback to whole-file transcription if diarization is unavailable
+        # for this container/audio format.
+        pass
+
+    return _transcribe_single(model, audio_path), None
 
 
 def _log_inference(outcome: str, started_at: float) -> None:
@@ -162,7 +188,7 @@ class TranscriptionHandler(BaseHTTPRequestHandler):
         # Request logging is disabled so request data can never enter logs.
         return
 
-    def _send_json(self, status: int, payload: dict[str, str]) -> None:
+    def _send_json(self, status: int, payload: dict[str, object]) -> None:
         body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         self.close_connection = True
         self.send_response(status)
@@ -315,7 +341,7 @@ class TranscriptionHandler(BaseHTTPRequestHandler):
         mime_type, extension = content_type
 
         audio_path: Path | None = None
-        inference_future: concurrent.futures.Future[str] | None = None
+        inference_future: concurrent.futures.Future[tuple[str, list[dict[str, object]] | None]] | None = None
         try:
             fd, temp_path = tempfile.mkstemp(
                 prefix="qwen-asr-", suffix=extension, dir=self.temp_dir
@@ -330,9 +356,11 @@ class TranscriptionHandler(BaseHTTPRequestHandler):
                 return
 
             inference_started_at = time.monotonic()
-            inference_future = self.inference_executor.submit(_transcribe, self.asr_model, audio_path)
+            inference_future = self.inference_executor.submit(
+                _transcribe, self.asr_model, audio_path, temp_dir=self.temp_dir
+            )
             try:
-                transcript = inference_future.result(timeout=self.inference_timeout_seconds)
+                transcript, segments = inference_future.result(timeout=self.inference_timeout_seconds)
             except concurrent.futures.TimeoutError:
                 _log_inference("timeout", inference_started_at)
                 _cleanup_after_future(inference_future, audio_path)
@@ -344,7 +372,10 @@ class TranscriptionHandler(BaseHTTPRequestHandler):
                 return
 
             _log_inference("succeeded", inference_started_at)
-            self._send_json(200, {"text": transcript, "model": MODEL_ID})
+            response_payload: dict[str, object] = {"text": transcript, "model": MODEL_ID}
+            if segments:
+                response_payload["segments"] = segments
+            self._send_json(200, response_payload)
         except RequestBodyTooLarge:
             self._send_json(413, {"error": "audio file exceeds the 25 MB limit"})
         except RequestBodyTimeout:

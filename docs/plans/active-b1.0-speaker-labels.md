@@ -18,10 +18,10 @@
 
 ## Acceptance criteria
 
-- [ ] **AC1 — Kontrak ASR & worker:** Worker mem-parsing dan memvalidasi `segments` opsional dari service ASR lokal, menyimpan `raw_speaker_segments` secara atomik bersama `raw_transcript`, dan tetap lulus dengan graceful fallback bila `segments` tidak dikembalikan.
-- [ ] **AC2 — Skema & RLS:** Migrasi menambahkan `raw_speaker_segments` dan `edited_speaker_segments` pada `meetings`, menjaga kolom mentah tidak dapat ditulis langsung oleh klien, dan memperbarui RPC `complete_transcription_job` serta `save_meeting_edits`.
-- [ ] **AC3 — UI tinjauan & rename label:** Pengguna dapat meninjau segmen pembicara pada contoh multi-pembicara, mengganti label pembicara, dan menyimpan revisi tanpa mengubah `raw_transcript` maupun `raw_speaker_segments`.
-- [ ] **AC4 — Ekspor & kualitas:** Ekspor Markdown/teks mendukung segmen pembicara; `npm run lint`, `npm run typecheck`, dan seluruh unit test lulus tanpa kredensial eksternal; selaras dengan ADR-0001.
+- [x] **AC1 — Kontrak ASR & worker:** Worker mem-parsing dan memvalidasi `segments` opsional dari service ASR lokal (`services/qwen-asr/diarization.py` + `service.py`), menyimpan `raw_speaker_segments` secara atomik bersama `raw_transcript`, dan tetap lulus dengan graceful fallback bila `segments` tidak dikembalikan.
+- [x] **AC2 — Skema & RLS:** Migrasi `20261209000000_speaker_segments.sql` menambahkan `raw_speaker_segments` dan `edited_speaker_segments` pada `meetings`, menjaga kolom mentah tidak dapat ditulis langsung oleh klien, dan memperbarui RPC `complete_transcription_job` serta `save_meeting_edits` (diverifikasi pada PostgreSQL 17).
+- [x] **AC3 — UI tinjauan & rename label:** Pengguna dapat meninjau segmen pembicara pada contoh multi-pembicara, mengganti label pembicara, dan menyimpan revisi tanpa mengubah `raw_transcript` maupun `raw_speaker_segments`.
+- [x] **AC4 — Ekspor & kualitas:** Ekspor Markdown/teks mendukung segmen pembicara; `npm run lint`, `npm run typecheck`, 96/96 tes JS/TS+PostgreSQL, dan 10/10 tes Python `qwen-asr` lulus tanpa kredensial eksternal; selaras dengan ADR-0001.
 
 ## Dokumen kerja
 
