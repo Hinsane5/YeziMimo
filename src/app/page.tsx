@@ -10,13 +10,13 @@ const steps = [
   },
   {
     number: "02",
-    title: "Buat draf transkrip",
-    description: "Alur uji meneruskan audio ke service Qwen untuk transkripsi.",
+    title: "Transkrip & draf notulen lokal",
+    description: "Worker meneruskan audio ke Qwen ASR lokal, lalu menyusun draf notulen via Ollama lokal.",
   },
   {
     number: "03",
-    title: "Tinjau dan edit",
-    description: "Periksa draf transkrip sebelum digunakan; uji ini belum membuat notulen.",
+    title: "Tinjau, edit, dan unduh",
+    description: "Periksa transkrip serta draf notulen sebelum menyimpan revisi atau mengunduhnya.",
   },
 ];
 
@@ -48,21 +48,21 @@ export default function Home() {
         </a>
         <div className="topbar-note">
           <span className="topbar-dot" />
-          <span>Uji transkripsi saja</span>
+          <span>Mode lokal · Qwen + Ollama</span>
         </div>
         <a className="topbar-action" href="/login">Masuk <span aria-hidden="true">↗</span></a>
       </header>
 
       <section className="hero" id="beranda" aria-labelledby="hero-title">
         <div className="hero-copy">
-          <div className="eyebrow"><span className="eyebrow-line" /> UJI QWEN · TRANSKRIPSI SAJA</div>
-          <h1 id="hero-title">Ubah audio menjadi<br /><span>transkrip untuk ditinjau.</span></h1>
+          <div className="eyebrow"><span className="eyebrow-line" /> AI LOKAL · TANPA OPENAI</div>
+          <h1 id="hero-title">Ubah audio menjadi<br /><span>transkrip dan draf notulen.</span></h1>
           <p className="hero-description">
-            Unggah atau rekam audio rapat untuk alur uji transkripsi Qwen. Hasilnya berupa draf
-            transkrip yang bisa diperiksa dan diedit; uji ini belum membuat ringkasan atau notulen.
+            Unggah atau rekam audio rapat untuk diproses secara lokal dengan Qwen ASR dan Ollama.
+            Hasilnya berupa draf transkrip dan notulen yang bisa diperiksa, diedit, dan diunduh.
           </p>
           <a className="primary-link" href="#cara-kerja">
-            Lihat alur uji <span aria-hidden="true">↓</span>
+            Lihat alur kerja <span aria-hidden="true">↓</span>
           </a>
           <p className="hero-footnote">Rapat tetap berlangsung di tempatmu, bukan di YeziMimo.</p>
         </div>
@@ -92,7 +92,7 @@ export default function Home() {
                 <div className="service-state"><StatusMark ready={configuration.supabase.ready} />{configuration.supabase.ready ? "Variabel lengkap" : "Variabel kurang"}</div>
               </div>
               <div className="service-row">
-                <div className="service-name"><span className="service-symbol">Q</span><span>Worker Qwen ASR</span></div>
+                <div className="service-name"><span className="service-symbol">Q</span><span>Worker Qwen ASR & Ollama</span></div>
                 <div className="service-state"><StatusMark ready={configuration.worker.ready} />{configuration.worker.ready ? "Variabel lengkap" : "Variabel kurang"}</div>
               </div>
             </div>
@@ -112,7 +112,7 @@ export default function Home() {
               </div>
             )}
           </div>
-          <div className="card-caption"><span className="caption-sparkle">✳</span> TRANSKRIP ADALAH DRAF UNTUK DITINJAU</div>
+          <div className="card-caption"><span className="caption-sparkle">✳</span> TRANSKRIP & NOTULEN ADALAH DRAF UNTUK DITINJAU</div>
         </aside>
       </section>
 
@@ -120,9 +120,9 @@ export default function Home() {
         <div className="section-heading">
           <div>
             <p className="eyebrow"><span className="eyebrow-line" /> ALUR YANG SEDERHANA</p>
-            <h2 id="workflow-title">Dari audio ke transkrip yang bisa diperiksa.</h2>
+            <h2 id="workflow-title">Dari audio ke transkrip dan draf notulen.</h2>
           </div>
-          <p className="section-aside">Uji ini hanya menghasilkan transkrip; hasilnya tetap perlu ditinjau dan dapat diedit.</p>
+          <p className="section-aside">Semua keluaran AI adalah draf yang perlu ditinjau dan dapat diedit sebelum diunduh.</p>
         </div>
         <div className="steps-grid">
           {steps.map((step) => (
@@ -141,8 +141,8 @@ export default function Home() {
           <span className="brand-mark" aria-hidden="true"><span /><span /><span /></span>
           <span>yezi<span className="brand-soft">mimo</span></span>
         </a>
-        <p>Audio masuk, transkrip draf untuk ditinjau.</p>
-        <span className="footer-version">UJI B0.10 · TRANSKRIPSI SAJA</span>
+        <p>Audio masuk, transkrip dan draf notulen siap ditinjau.</p>
+        <span className="footer-version">MVP LOKAL · QWEN + OLLAMA</span>
       </footer>
     </main>
   );

@@ -2,13 +2,30 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
+  DEFAULT_OLLAMA_NOTES_MODEL,
+  DEFAULT_OLLAMA_URL,
+  normalizeOllamaUrl,
+  requestOllamaMeetingNotes,
+  SummaryProviderError,
+} from "../src/lib/worker/ollama-summary";
+import {
   DEFAULT_QWEN_ASR_URL,
   normalizeQwenAsrUrl,
   QwenTranscriptionError,
   requestQwenTranscription,
 } from "../src/lib/worker/qwen-transcription";
-import { createWorkerDependencies, MAX_AUDIO_BYTES, type SupabaseWorkerClient } from "../src/lib/worker/worker-runtime";
-import { processNextTranscriptionJob, type TranscriptionJob, type WorkerDependencies } from "../src/lib/worker/transcription";
+import {
+  createSummaryWorkerDependencies,
+  createWorkerDependencies,
+  MAX_AUDIO_BYTES,
+  type SupabaseWorkerClient,
+} from "../src/lib/worker/worker-runtime";
+import {
+  processNextSummaryJob,
+  processNextTranscriptionJob,
+  type TranscriptionJob,
+  type WorkerDependencies,
+} from "../src/lib/worker/transcription";
 
 const job: TranscriptionJob = {
   jobId: "job-1",
@@ -174,11 +191,13 @@ test("Qwen errors and invalid service URLs remain safe and do not fall back", as
   }, async () => new Response(JSON.stringify({ text: "Transkrip tanpa model" }), { status: 200 })), QwenTranscriptionError);
 });
 
-test("worker entrypoint has no OpenAI dependency or summary queue", () => {
+test("worker entrypoint uses Qwen ASR and Ollama summary with no OpenAI dependency", () => {
   const source = readFileSync("scripts/worker.ts", "utf8");
   assert.match(source, /QWEN_ASR_SERVICE_TOKEN/);
+  assert.match(source, /OLLAMA_NOTES_MODEL/);
   assert.match(source, /createWorkerDependencies\(supabase, qwenAsrUrl, qwenAsrServiceToken\)/);
-  assert.doesNotMatch(source, /OPENAI_API_KEY|api\.openai\.com|claim_summarization_job|complete_summarization_job|SummaryWorkerDependencies/);
+  assert.match(source, /createSummaryWorkerDependencies\(supabase, ollamaUrl, ollamaNotesModel\)/);
+  assert.doesNotMatch(source, /OPENAI_API_KEY|api\.openai\.com/);
 });
 
 function fakeSupabase(row: Record<string, unknown>) {
@@ -188,8 +207,11 @@ function fakeSupabase(row: Record<string, unknown>) {
     async rpc(name: string, args: Record<string, unknown>) {
       rpcCalls.push({ name, args });
       if (name === "claim_transcription_job") return { data: [row], error: null };
-      if (name === "complete_qwen_transcription_job") return { data: true, error: null };
+      if (name === "complete_transcription_job") return { data: true, error: null };
       if (name === "fail_transcription_job") return { data: "retry", error: null };
+      if (name === "claim_summarization_job") return { data: [row], error: null };
+      if (name === "complete_summarization_job") return { data: true, error: null };
+      if (name === "fail_summarization_job") return { data: "retry", error: null };
       if (name === "release_processing_job") return { data: true, error: null };
       throw new Error(`unexpected_rpc:${name}`);
     },
@@ -219,7 +241,7 @@ const claimedRow = {
   lease_token: "lease-1",
 };
 
-test("worker uses owner-scoped Storage audio and Qwen completion without a summary RPC", async () => {
+test("worker uses owner-scoped Storage audio and completes transcription to enqueue summary", async () => {
   const { client, rpcCalls, storageCalls } = fakeSupabase(claimedRow);
   const events: string[] = [];
   let requestUrl = "";
@@ -242,7 +264,7 @@ test("worker uses owner-scoped Storage audio and Qwen completion without a summa
   assert.equal(requestInit?.headers && (requestInit.headers as Record<string, string>).authorization, "Bearer qwen-service-secret");
   assert.equal(requestInit?.headers && (requestInit.headers as Record<string, string>)["content-type"], "audio/mpeg");
   assert.deepEqual([...new Uint8Array(requestInit?.body as ArrayBuffer)], [1, 2, 3]);
-  assert.deepEqual(rpcCalls.map(({ name }) => name), ["claim_transcription_job", "complete_qwen_transcription_job"]);
+  assert.deepEqual(rpcCalls.map(({ name }) => name), ["claim_transcription_job", "complete_transcription_job"]);
   assert.deepEqual(rpcCalls[1].args, {
     p_job_id: "job-1",
     p_lease_token: "lease-1",
@@ -299,4 +321,101 @@ test("worker rejects audio above 25 MB and records a safe retry state", async ()
   await processNextTranscriptionJob(worker, { heartbeatIntervalMs: 0 });
   assert.deepEqual(storageCalls, []);
   assert.deepEqual(rpcCalls.map(({ name }) => name), ["claim_transcription_job", "fail_transcription_job"]);
+});
+
+test("Ollama summary enforces loopback URL, structured JSON, and verbatim evidence", async () => {
+  assert.throws(() => normalizeOllamaUrl("https://api.openai.com/v1/responses"), SummaryProviderError);
+  assert.throws(() => normalizeOllamaUrl("http://127.0.0.1:11434/api/generate"), SummaryProviderError);
+
+  const transcript = "Rapat menyepakati rilis versi pertama. Andi akan menyiapkan dokumen besok.";
+  let requestUrl = "";
+  const draft = await requestOllamaMeetingNotes({
+    url: DEFAULT_OLLAMA_URL,
+    model: DEFAULT_OLLAMA_NOTES_MODEL,
+    transcript,
+  }, async (input) => {
+    requestUrl = String(input);
+    return new Response(JSON.stringify({
+      message: {
+        content: JSON.stringify({
+          summary: "Tim menyepakati rilis versi pertama dan penyiapan dokumen.",
+          decisions: [{ decision: "Rilis versi pertama disepakati", evidence_text: "Rapat menyepakati rilis versi pertama." }],
+          action_items: [{
+            task: "Menyiapkan dokumen",
+            owner: "Andi",
+            due_date: "besok",
+            evidence_text: "Andi akan menyiapkan dokumen besok.",
+          }],
+        }),
+      },
+    }), { status: 200, headers: { "content-type": "application/json" } });
+  });
+
+  assert.equal(requestUrl, DEFAULT_OLLAMA_URL);
+  assert.equal(draft.decisions.length, 1);
+  assert.equal(draft.action_items[0]?.owner, "Andi");
+
+  const filtered = await requestOllamaMeetingNotes({
+    url: DEFAULT_OLLAMA_URL,
+    model: DEFAULT_OLLAMA_NOTES_MODEL,
+    transcript,
+  }, async () => new Response(JSON.stringify({
+    message: {
+      content: JSON.stringify({
+        summary: "Ringkasan",
+        decisions: [{ decision: "Keputusan palsu", evidence_text: "Tidak ada di transkrip" }],
+        action_items: [{
+          task: "Menyiapkan dokumen",
+          owner: "Nama Palsu",
+          due_date: "besok",
+          evidence_text: "Andi akan menyiapkan dokumen besok.",
+        }],
+      }),
+    },
+  }), { status: 200 }));
+  assert.deepEqual(filtered.decisions, []);
+  assert.equal(filtered.action_items.length, 1);
+  assert.equal(filtered.action_items[0]?.owner, "");
+  assert.equal(filtered.action_items[0]?.due_date, "besok");
+
+  await assert.rejects(
+    requestOllamaMeetingNotes({
+      url: DEFAULT_OLLAMA_URL,
+      model: DEFAULT_OLLAMA_NOTES_MODEL,
+      transcript,
+    }, async () => new Response("ollama error", { status: 503 })),
+    SummaryProviderError,
+  );
+});
+
+test("summary worker claims, summarizes via local Ollama, and persists validated notes", async () => {
+  const transcript = "Kita sepakat memakai layanan lokal untuk notulen.";
+  const { client, rpcCalls } = fakeSupabase({
+    job_id: "summary-job-1",
+    meeting_id: "meeting-1",
+    owner_id: "owner-1",
+    raw_transcript: transcript,
+    attempts: 1,
+    lease_token: "lease-2",
+  });
+  const events: string[] = [];
+  const worker = createSummaryWorkerDependencies(
+    client,
+    DEFAULT_OLLAMA_URL,
+    DEFAULT_OLLAMA_NOTES_MODEL,
+    async () => new Response(JSON.stringify({
+      message: {
+        content: JSON.stringify({
+          summary: "Tim sepakat memakai layanan lokal untuk notulen.",
+          decisions: [{ decision: "Pakai layanan lokal", evidence_text: "Kita sepakat memakai layanan lokal untuk notulen." }],
+          action_items: [],
+        }),
+      },
+    }), { status: 200 }),
+    (event) => events.push(event),
+  );
+
+  assert.equal(await processNextSummaryJob(worker, { heartbeatIntervalMs: 0 }), true);
+  assert.deepEqual(rpcCalls.map(({ name }) => name), ["claim_summarization_job", "complete_summarization_job"]);
+  assert.deepEqual(events, ["summary_completed"]);
 });

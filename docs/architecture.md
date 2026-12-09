@@ -1,6 +1,6 @@
 # Arsitektur dan tech stack
 
-**Amandemen uji B0.10 (2026-12-09):** [plan selesai](plans/completed/04-qwen-transcription-trial.md) mencatat uji transkripsi saja dengan model Qwen dasar pada host lokal. Node worker mengambil audio dari Storage private dan memegang lease/RPC, lalu mengirim audio hanya ke service privat loopback dengan autentikasi antarlayanan. Transkrip mentah disimpan tanpa mengantrekan notulen; `edited_transcript` tetap terpisah. Pada uji ini tidak ada panggilan OpenAI atau fallback. T01–T05 lulus melalui uji aplikasi; T06 tetap terhalang, dan B0.9 masih terbuka. Uji ini tidak membuktikan kesiapan produksi.
+**Amandemen B0.9 lokal tanpa OpenAI (2026-12-09):** Atas keputusan pemilik, proyek tidak menggunakan `OPENAI_API_KEY`. Node worker mengambil audio dari Storage private dan memegang lease/RPC, mengirim audio ke service ASR privat loopback (`Qwen3-ASR-0.6B`), menyelesaikan transkripsi melalui `complete_transcription_job` (yang secara atomik mengantrekan job `summarize`), lalu mengirim transkrip ke **Ollama lokal loopback** (`http://127.0.0.1:11434/api/chat`, default `llama3.2`) untuk menyusun draf notulen terstruktur (`notes_json`) dengan verifikasi kutipan bukti verbatim (`parseMeetingNotesDraft`). Tidak ada panggilan atau fallback ke OpenAI API. Riwayat uji B0.10 (transkripsi saja, T01–T05 lulus, T06 terhalang) tetap tersimpan di [plan selesai](plans/completed/04-qwen-transcription-trial.md).
 
 ## Keputusan inti
 
@@ -150,18 +150,19 @@ Migrasi `supabase/migrations/20261009140000_structured_meeting_notes.sql` membua
 
 ## Konfigurasi
 
-Web dan worker memakai variabel berikut. Nilai kosong untuk kunci layanan di `.env.example` perlu diganti pada `.env.local` atau lingkungan deployment; model memiliki bawaan yang dapat dioverride:
+Web dan worker memakai variabel berikut. Nilai kosong untuk kunci layanan di `.env.example` perlu diganti pada `.env.local` atau lingkungan deployment; URL/model lokal memiliki bawaan yang dapat dioverride:
 
 ```text
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
-OPENAI_API_KEY=
-OPENAI_TRANSCRIPTION_MODEL=gpt-transcribe
-OPENAI_NOTES_MODEL=gpt-5.4-mini
+QWEN_ASR_URL=http://127.0.0.1:8765/transcribe
+QWEN_ASR_SERVICE_TOKEN=
+OLLAMA_URL=http://127.0.0.1:11434/api/chat
+OLLAMA_NOTES_MODEL=llama3.2
 ```
 
-`OPENAI_NOTES_MODEL` dapat diganti dengan model teks lain yang mendukung Structured Outputs. Server dan worker menampilkan kesalahan konfigurasi bila layanan dipakai tanpa kunci, tanpa membuat hasil palsu.
+Proyek tidak menggunakan `OPENAI_API_KEY`. `QWEN_ASR_URL` dan `OLLAMA_URL` dibatasi pada alamat loopback lokal. Server dan worker menampilkan kesalahan konfigurasi bila layanan dipakai tanpa variabel wajib, tanpa membuat hasil palsu.
 
 ## Referensi teknis
 

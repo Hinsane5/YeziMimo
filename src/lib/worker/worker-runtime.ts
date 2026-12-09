@@ -1,7 +1,13 @@
 import { isMissingStorageObjectError } from "../audio/storage-errors";
 import { processNextPendingAudioDeletion, type PendingAudioDeletion } from "./audio-cleanup";
+import { requestOllamaMeetingNotes } from "./ollama-summary";
 import { requestQwenTranscription, type QwenTranscriptionResult } from "./qwen-transcription";
-import type { TranscriptionJob, WorkerDependencies } from "./transcription";
+import type {
+  SummaryJob,
+  SummaryWorkerDependencies,
+  TranscriptionJob,
+  WorkerDependencies,
+} from "./transcription";
 
 export const AUDIO_BUCKET = "meeting-audio";
 export const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
@@ -33,6 +39,15 @@ type ClaimedJobRow = {
   audio_path: string;
   audio_mime: string;
   audio_size: number;
+  attempts: number;
+  lease_token: string;
+};
+
+type ClaimedSummaryJobRow = {
+  job_id: string;
+  meeting_id: string;
+  owner_id: string;
+  raw_transcript: string;
   attempts: number;
   lease_token: string;
 };
@@ -133,7 +148,7 @@ export function createWorkerDependencies(
       return result.text;
     },
     async completeJob(job, transcript) {
-      const { data, error } = await supabase.rpc("complete_qwen_transcription_job", {
+      const { data, error } = await supabase.rpc("complete_transcription_job", {
         p_job_id: job.jobId,
         p_lease_token: job.leaseToken,
         p_raw_transcript: transcript,
@@ -157,6 +172,93 @@ export function createWorkerDependencies(
       });
       if (error || (data !== "retry" && data !== "failed" && data !== "stale")) {
         throw new Error("failure_state_unavailable");
+      }
+      return data;
+    },
+    log: workerLog,
+  };
+}
+
+function parseClaimedSummaryJob(value: unknown): SummaryJob | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const row = value[0] as Partial<ClaimedSummaryJobRow>;
+  if (
+    typeof row.job_id !== "string" || typeof row.meeting_id !== "string" ||
+    typeof row.owner_id !== "string" || typeof row.raw_transcript !== "string" ||
+    !row.raw_transcript.trim() || typeof row.attempts !== "number" ||
+    !Number.isSafeInteger(row.attempts) || typeof row.lease_token !== "string"
+  ) {
+    throw new Error("invalid_claimed_summary_job");
+  }
+
+  return {
+    jobId: row.job_id,
+    meetingId: row.meeting_id,
+    ownerId: row.owner_id,
+    transcript: row.raw_transcript,
+    attempts: row.attempts,
+    leaseToken: row.lease_token,
+  };
+}
+
+export function createSummaryWorkerDependencies(
+  supabase: SupabaseWorkerClient,
+  ollamaUrl: string,
+  ollamaNotesModel: string,
+  fetcher: typeof fetch = fetch,
+  workerLog: NonNullable<SummaryWorkerDependencies["log"]> = log,
+): SummaryWorkerDependencies {
+  return {
+    async claimJob() {
+      const { data, error } = await supabase.rpc("claim_summarization_job", {
+        p_lease_seconds: LEASE_SECONDS,
+        p_max_attempts: MAX_ATTEMPTS,
+      });
+      if (error) throw new Error("summary_queue_unavailable");
+      return parseClaimedSummaryJob(data);
+    },
+    async renewLease(job) {
+      const { data, error } = await supabase.rpc("renew_transcription_job_lease", {
+        p_job_id: job.jobId,
+        p_lease_token: job.leaseToken,
+        p_lease_seconds: LEASE_SECONDS,
+      });
+      if (error) throw new Error("summary_lease_unavailable");
+      return data === true;
+    },
+    async summarize(job, signal) {
+      return requestOllamaMeetingNotes({
+        url: ollamaUrl,
+        model: ollamaNotesModel,
+        transcript: job.transcript,
+        signal,
+      }, fetcher);
+    },
+    async completeJob(job, notes) {
+      const { data, error } = await supabase.rpc("complete_summarization_job", {
+        p_job_id: job.jobId,
+        p_lease_token: job.leaseToken,
+        p_notes_json: notes,
+      });
+      if (error) throw new Error("summary_result_unavailable");
+      return data === true;
+    },
+    async releaseJob(job) {
+      const { data, error } = await supabase.rpc("release_processing_job", {
+        p_job_id: job.jobId,
+        p_lease_token: job.leaseToken,
+      });
+      if (error) throw new Error("summary_shutdown_release_unavailable");
+      return data === true;
+    },
+    async failJob(job) {
+      const { data, error } = await supabase.rpc("fail_summarization_job", {
+        p_job_id: job.jobId,
+        p_lease_token: job.leaseToken,
+        p_max_attempts: MAX_ATTEMPTS,
+      });
+      if (error || (data !== "retry" && data !== "failed" && data !== "stale")) {
+        throw new Error("summary_failure_state_unavailable");
       }
       return data;
     },
