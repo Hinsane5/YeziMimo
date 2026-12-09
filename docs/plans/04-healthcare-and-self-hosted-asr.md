@@ -1,10 +1,10 @@
 # Plan: Domain kesehatan dan ASR mandiri (B1.5–B1.12)
 
-**Status Orca: antre untuk B1.6–B1.12.** Pemilik mengizinkan discovery dokumenter B1.5 saja melalui [plan aktif khusus](active-b1.5-discovery.md), meskipun B0.9 ditutup parsial. Penunjuk resmi ada di [README plan](README.md). Jangan dispatch task lain dalam plan gabungan ini; S02/S03 B0.9 tetap `TERHALANG` dan data kesehatan nyata tetap di luar scope.
+**Status Orca: B1.5 selesai; B1.6 saja aktif; antre untuk B1.7–B1.12.** Atas arahan pemilik pada 2026-12-09 setelah [discovery B1.5](../b1.5-discovery.md) selesai, hanya B1.6 (seleksi/benchmark model ASR memakai data sintetis/publik berizin) yang dibuka melalui [plan aktif B1.6](active-b1.6-asr-selection.md). Penunjuk resmi ada di [README plan](README.md). Jangan dispatch task B1.7–B1.12; S02/S03 B0.9 tetap `TERHALANG` dan data kesehatan nyata tetap `NO-GO`.
 
 ## Overview
 
-Plan ini mengelompokkan roadmap domain kesehatan. Hanya B1.5 discovery dokumenter yang sedang aktif melalui plan khusus. B1.6–B1.12 tetap menunggu gerbang B0.9 dan keputusan/tinjauan B1.5; hasil B1.5 sendiri tidak berarti fitur domain siap.
+Plan ini mengelompokkan roadmap domain kesehatan. Discovery B1.5 telah selesai; saat ini hanya B1.6 yang aktif melalui plan khusus. B1.7–B1.12 tetap menunggu bukti B1.6 dan gerbang yang relevan; hasil B1.5/B1.6 sendiri tidak berarti fitur domain atau pilot siap.
 
 Ruang lingkupnya hanya kesehatan: rapat tim kesehatan dan konsultasi pasien–dokter sebagai alur terpisah. Tidak ada fitur hukum. Keputusan ASR adalah memakai model open-source yang di-host dan di-fine-tune sendiri, bukan melatih model dasar dari bobot acak. Model, lisensi, dataset, kebutuhan compute, dan cara serving tetap harus dibuktikan melalui B1.6.
 

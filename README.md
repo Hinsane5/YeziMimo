@@ -4,7 +4,7 @@ YeziMimo adalah aplikasi web untuk mengubah rekaman percakapan menjadi transkrip
 
 **Status (2026-12-09):** implementasi B0.0–B0.8 tersedia, termasuk edit/ekspor, retry, dan penghapusan audio. Penerimaan B0.9 ditutup **parsial** pada 2026-12-09 menggunakan jalur lokal tanpa OpenAI (`Qwen3-ASR-0.6B` loopback + `Ollama` lokal): S01, S04, S05, dan S06 `LULUS`, sedangkan S02 dan S03 tetap `TERHALANG` karena tiga rekaman Bahasa Indonesia berizin beserta transkrip acuan manual belum tersedia. Ikuti [panduan verifikasi manual](docs/manual-acceptance.md); status ini bukan penerimaan penuh dan tidak menyatakan target kualitas S02/S03 tercapai.
 
-**Roadmap domain:** profil rapat/konsultasi kesehatan serta seleksi/migrasi ASR open-source produksi (B1.6–B1.12) belum diimplementasikan. Runtime MVP saat ini menggunakan service lokal loopback `Qwen3-ASR-0.6B` (transkripsi) dan `Ollama` (draf notulen) tanpa `OPENAI_API_KEY`; adapter OpenAI dari implementasi awal masih tersisa di repo tetapi tidak dipanggil oleh worker aktif ([ADR 0001](docs/adr/0001-no-openai-api-private-ai-paths.md)). Atas arahan pemilik pada 2026-12-09, discovery dokumenter **B1.5 saja** aktif ([hasil discovery B1.5](docs/b1.5-discovery.md)); penggunaan data kesehatan nyata tetap `NO-GO`.
+**Roadmap domain:** profil rapat/konsultasi kesehatan serta implementasi/migrasi ASR produksi (B1.7–B1.12) belum diimplementasikan. Runtime MVP saat ini menggunakan service lokal loopback `Qwen3-ASR-0.6B` (transkripsi) dan `Ollama` (draf notulen) tanpa `OPENAI_API_KEY`; adapter OpenAI dari implementasi awal masih tersisa di repo tetapi tidak dipanggil oleh worker aktif ([ADR 0001](docs/adr/0001-no-openai-api-private-ai-paths.md)). Discovery dokumenter B1.5 telah selesai ([hasil discovery B1.5](docs/b1.5-discovery.md)), dan atas arahan pemilik pada 2026-12-09 plan aktif saat ini adalah **B1.6 saja** ([active-b1.6-asr-selection.md](docs/plans/active-b1.6-asr-selection.md)); penggunaan data kesehatan nyata tetap `NO-GO`.
 
 ## Dokumen proyek
 
@@ -40,7 +40,7 @@ Pilihan dan alasannya dijelaskan di [arsitektur](docs/architecture.md).
 
 ## Menjalankan pekerjaan di Orca
 
-Gunakan satu koordinator dan baca [penunjuk plan](docs/plans/README.md) sebelum memulai pekerjaan. Plan aktif saat ini hanya **B1.5 discovery dokumenter** ([active-b1.5-discovery.md](docs/plans/active-b1.5-discovery.md)); penerimaan B0.9 ditutup parsial (S02/S03 tetap `TERHALANG`), dan B1.6–B1.12 belum boleh dijalankan sampai dependensi serta gerbangnya ditinjau dan plan aktif diperbarui.
+Gunakan satu koordinator dan baca [penunjuk plan](docs/plans/README.md) sebelum memulai pekerjaan. Plan aktif saat ini hanya **B1.6 seleksi model ASR** ([active-b1.6-asr-selection.md](docs/plans/active-b1.6-asr-selection.md)) setelah [discovery B1.5](docs/b1.5-discovery.md) selesai; penerimaan B0.9 ditutup parsial (S02/S03 tetap `TERHALANG`), dan B1.7–B1.12 belum boleh dijalankan sampai dependensi serta gerbangnya ditinjau dan plan aktif diperbarui.
 
 Orca sudah mengenali repo YeziMimo pada host ini. Gunakan `orca status --json`, `orca repo list --json`, dan `orca worktree current --json` untuk memeriksa runtime serta checkout sebelum dispatch. Muat panduan sesuai versi CLI dengan `orca skills get orca-cli` dan `orca skills get orchestration`. Paket tugas ASR yang antre ada di [persiapan uji Qwen dasar](docs/asr-base-local-trial.md); jangan membuat pekerja B1.8 selama gerbang B0.9–B1.7 belum selesai.
 

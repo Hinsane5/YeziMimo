@@ -1,6 +1,6 @@
 # Panduan koordinator Orca untuk YeziMimo
 
-**Status 2026-12-09:** Penerimaan B0.9 ditutup **parsial** (S01, S04, S05, S06 `LULUS`; S02, S03 tetap `TERHALANG`), sedangkan [B0.10 uji transkripsi Qwen](plans/completed/04-qwen-transcription-trial.md) adalah riwayat terpisah (T01–T05 `LULUS`, T06 `TERHALANG`). Atas arahan pemilik pada 2026-12-09, **plan aktif saat ini hanya B1.5 discovery dokumenter** ([active-b1.5-discovery.md](plans/active-b1.5-discovery.md)). B1.6–B1.12 dan pemrosesan data kesehatan nyata (`NO-GO`) tetap belum boleh didispatch sebelum pemilik memperbarui [penunjuk plan](plans/README.md) setelah meninjau gerbang B0.9 dan bukti/keputusan B1.5. Rahasia, audio, dan transkrip berizin tidak masuk prompt Orca.
+**Status 2026-12-09:** Penerimaan B0.9 ditutup **parsial** (S01, S04, S05, S06 `LULUS`; S02, S03 tetap `TERHALANG`), [B0.10 uji transkripsi Qwen](plans/completed/04-qwen-transcription-trial.md) adalah riwayat terpisah (T01–T05 `LULUS`, T06 `TERHALANG`), dan discovery [B1.5](b1.5-discovery.md) telah selesai (keputusan otoritas eksternal tetap `TERHALANG`). Atas arahan pemilik pada 2026-12-09, **plan aktif saat ini hanya B1.6 seleksi model ASR** ([active-b1.6-asr-selection.md](plans/active-b1.6-asr-selection.md)) dengan data sintetis/publik berizin. B1.7–B1.12 dan pemrosesan data kesehatan nyata (`NO-GO`) tetap belum boleh didispatch sebelum pemilik memperbarui [penunjuk plan](plans/README.md). Rahasia, audio, dan transkrip berizin tidak masuk prompt Orca.
 
 ## Tugas koordinator
 

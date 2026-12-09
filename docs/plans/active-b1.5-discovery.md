@@ -1,6 +1,6 @@
 # Plan aktif: B1.5 — Discovery domain, alur data, dan gerbang privasi
 
-**Status Orca: aktif, discovery saja.** Pemilik mengizinkan B1.5 berjalan pada 2026-12-09. Otorisasi terbatas ini berlaku meskipun B0.9 ditutup parsial; otorisasi tersebut tidak mengubah penerimaan B0.9 dan tidak membuka B1.6–B1.12.
+**Status Orca: selesai (2026-12-09).** Seluruh AC1–AC6 discovery dokumenter telah dipenuhi pada [docs/b1.5-discovery.md](../b1.5-discovery.md) (termasuk konfirmasi pemilik bahwa proyek Supabase berada di region Northeast Asia / Tokyo). Keputusan yang memerlukan otoritas eksternal tetap tercatat `TERHALANG`, penggunaan data kesehatan nyata tetap `NO-GO`, dan S02/S03 B0.9 tetap `TERHALANG`. Atas arahan pemilik pada 2026-12-09, plan aktif beralih ke **B1.6 saja** ([active-b1.6-asr-selection.md](active-b1.6-asr-selection.md)); B1.7–B1.12 tetap antre.
 
 ## Status dan batas
 
