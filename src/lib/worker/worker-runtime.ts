@@ -145,13 +145,14 @@ export function createWorkerDependencies(
         audio: await audio.arrayBuffer(),
         signal,
       }, fetcher);
-      return result.text;
+      return { text: result.text, speakerSegments: result.segments };
     },
-    async completeJob(job, transcript) {
+    async completeJob(job, transcript, speakerSegments) {
       const { data, error } = await supabase.rpc("complete_transcription_job", {
         p_job_id: job.jobId,
         p_lease_token: job.leaseToken,
         p_raw_transcript: transcript,
+        p_raw_speaker_segments: speakerSegments ?? null,
       });
       if (error) throw new Error("result_unavailable");
       return data === true;

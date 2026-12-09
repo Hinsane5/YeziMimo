@@ -1,9 +1,11 @@
 import type { MeetingNotesDraft } from "@/lib/meetings/notes";
+import { formatSegmentTimestamp, formatSpeakerSegmentsAsText, type SpeakerSegment } from "@/lib/meetings/speaker-segments";
 
 export type MeetingExportData = {
   title: string;
   meetingDate: string;
   notes: MeetingNotesDraft;
+  speakerSegments?: SpeakerSegment[] | null;
 };
 
 function dateLabel(date: string) {
@@ -17,7 +19,7 @@ function actionItemLabel(item: MeetingNotesDraft["action_items"][number]) {
   return `${item.task} (Penanggung jawab: ${item.owner || "Belum disebut"}; Tenggat: ${item.due_date || "Belum disebut"})`;
 }
 
-export function buildMeetingMarkdown({ title, meetingDate, notes }: MeetingExportData) {
+export function buildMeetingMarkdown({ title, meetingDate, notes, speakerSegments }: MeetingExportData) {
   const decisions = notes.decisions.length
     ? notes.decisions.map((item) => `- ${item.decision}\n  - Bukti transkrip: ${item.evidence_text}`).join("\n")
     : "- Belum ada keputusan yang dicatat.";
@@ -25,7 +27,7 @@ export function buildMeetingMarkdown({ title, meetingDate, notes }: MeetingExpor
     ? notes.action_items.map((item) => `- ${actionItemLabel(item)}\n  - Bukti transkrip: ${item.evidence_text}`).join("\n")
     : "- Belum ada tindak lanjut yang dicatat.";
 
-  return [
+  const lines = [
     `# ${title}`,
     "",
     `Tanggal: ${dateLabel(meetingDate)}`,
@@ -39,10 +41,23 @@ export function buildMeetingMarkdown({ title, meetingDate, notes }: MeetingExpor
     "## Tindak lanjut",
     actionItems,
     "",
-  ].join("\n");
+  ];
+
+  if (speakerSegments && speakerSegments.length > 0) {
+    lines.push(
+      "## Transkrip per pembicara",
+      ...speakerSegments.map(
+        (segment) =>
+          `- [${formatSegmentTimestamp(segment.start_sec)}–${formatSegmentTimestamp(segment.end_sec)}] **${segment.speaker}**: ${segment.text}`,
+      ),
+      "",
+    );
+  }
+
+  return lines.join("\n");
 }
 
-export function buildMeetingText({ title, meetingDate, notes }: MeetingExportData) {
+export function buildMeetingText({ title, meetingDate, notes, speakerSegments }: MeetingExportData) {
   const decisions = notes.decisions.length
     ? notes.decisions.map((item, index) => `${index + 1}. ${item.decision}\n   Bukti transkrip: ${item.evidence_text}`).join("\n")
     : "Belum ada keputusan yang dicatat.";
@@ -50,7 +65,7 @@ export function buildMeetingText({ title, meetingDate, notes }: MeetingExportDat
     ? notes.action_items.map((item, index) => `${index + 1}. ${actionItemLabel(item)}\n   Bukti transkrip: ${item.evidence_text}`).join("\n")
     : "Belum ada tindak lanjut yang dicatat.";
 
-  return [
+  const lines = [
     title,
     `Tanggal: ${dateLabel(meetingDate)}`,
     "",
@@ -63,5 +78,11 @@ export function buildMeetingText({ title, meetingDate, notes }: MeetingExportDat
     "TINDAK LANJUT",
     actionItems,
     "",
-  ].join("\n");
+  ];
+
+  if (speakerSegments && speakerSegments.length > 0) {
+    lines.push("TRANSKRIP PER PEMBICARA", formatSpeakerSegmentsAsText(speakerSegments), "");
+  }
+
+  return lines.join("\n");
 }

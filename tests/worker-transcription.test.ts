@@ -150,7 +150,7 @@ test("Qwen request posts original audio bytes with the original MIME and bearer 
     });
   });
 
-  assert.deepEqual(result, { text: "Transkrip asli", model: "Qwen3-ASR-0.6B" });
+  assert.deepEqual(result, { text: "Transkrip asli", model: "Qwen3-ASR-0.6B", segments: null });
   assert.equal(requestUrl, DEFAULT_QWEN_ASR_URL);
   assert.equal(requestInit?.method, "POST");
   assert.deepEqual(requestInit?.headers, {
@@ -271,6 +271,7 @@ test("worker uses owner-scoped Storage audio and completes transcription to enqu
     p_job_id: "job-1",
     p_lease_token: "lease-1",
     p_raw_transcript: "Transkrip Qwen",
+    p_raw_speaker_segments: null,
   });
   assert.deepEqual(events, ["transcription_completed"]);
 });

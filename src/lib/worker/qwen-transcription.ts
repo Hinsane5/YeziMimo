@@ -1,3 +1,5 @@
+import { parseSpeakerSegments, type SpeakerSegment } from "../meetings/speaker-segments";
+
 export const DEFAULT_QWEN_ASR_URL = "http://127.0.0.1:8765/transcribe";
 
 export type QwenTranscriptionInput = {
@@ -11,6 +13,7 @@ export type QwenTranscriptionInput = {
 export type QwenTranscriptionResult = {
   text: string;
   model: string;
+  segments: SpeakerSegment[] | null;
 };
 
 export class QwenTranscriptionError extends Error {
@@ -65,7 +68,8 @@ export async function requestQwenTranscription(
       "text" in payload && typeof payload.text === "string" && payload.text.trim() &&
       "model" in payload && typeof payload.model === "string" && payload.model.trim()
     ) {
-      return { text: payload.text, model: payload.model };
+      const segments = "segments" in payload ? parseSpeakerSegments(payload.segments) : null;
+      return { text: payload.text, model: payload.model, segments };
     }
   } catch {
     throw new QwenTranscriptionError();

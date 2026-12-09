@@ -3,11 +3,13 @@ import { notFound } from "next/navigation";
 import { DeleteMeetingForm } from "@/app/meetings/DeleteMeetingForm";
 import { AudioCapturePanel } from "@/app/meetings/AudioCapturePanel";
 import { MeetingNotesEditor } from "@/app/meetings/MeetingNotesEditor";
+import { SpeakerSegmentsEditor } from "@/app/meetings/SpeakerSegmentsEditor";
 import { TranscriptEditor } from "@/app/meetings/TranscriptEditor";
 import { retryMeetingSummary, retryMeetingTranscription } from "@/app/meetings/actions";
 import { requireVerifiedUser } from "@/lib/auth";
 import { getMeetingStatusLabel, getMeetingStatusMessage, isMeetingId, shouldShowMeetingNotes } from "@/lib/meetings/validation";
 import { isMeetingNotesDraft } from "@/lib/meetings/notes";
+import { parseSpeakerSegments } from "@/lib/meetings/speaker-segments";
 import { getMeetingForOwner } from "@/lib/meetings/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -37,6 +39,8 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
     audio_size: number | null;
     raw_transcript: string | null;
     edited_transcript: string | null;
+    raw_speaker_segments: unknown;
+    edited_speaker_segments: unknown;
     notes_json: unknown;
     notes_needs_regeneration: boolean;
     error_code: string | null;
@@ -65,6 +69,8 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
   const retrySummaryError = query.error === "retry-summary";
   const retryTranscriptionError = query.error === "retry-transcription";
   const transcriptOnlyResult = meeting?.status === "ready" && meeting.notes_json === null;
+  const rawSpeakerSegments = meeting ? parseSpeakerSegments(meeting.raw_speaker_segments) : null;
+  const editedSpeakerSegments = meeting ? parseSpeakerSegments(meeting.edited_speaker_segments) : null;
 
   return (
     <section className="private-content" aria-labelledby="meeting-detail-title">
@@ -128,6 +134,17 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
                 </>
               )}
             </section>
+            {rawSpeakerSegments ? (
+              <section className="detail-card detail-card-wide" aria-labelledby="speakers-title">
+                <p className="eyebrow"><span className="eyebrow-line" /> PEMBICARA</p>
+                <h2 id="speakers-title">Segmen pembicara</h2>
+                <SpeakerSegmentsEditor
+                  meetingId={meeting.id}
+                  rawSegments={rawSpeakerSegments}
+                  editedSegments={editedSpeakerSegments}
+                />
+              </section>
+            ) : null}
             {shouldShowMeetingNotes(meeting.notes_json, meeting.error_code, transcriptOnlyResult) ? (
               <section className="detail-card detail-card-wide" aria-labelledby="notes-title">
                 <p className="eyebrow"><span className="eyebrow-line" /> NOTULEN</p>

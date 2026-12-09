@@ -1,3 +1,10 @@
+import type { SpeakerSegment } from "../meetings/speaker-segments";
+
+export type TranscriptionOutput = {
+  text: string;
+  speakerSegments?: SpeakerSegment[] | null;
+};
+
 export type TranscriptionJob = {
   jobId: string;
   meetingId: string;
@@ -12,8 +19,12 @@ export type TranscriptionJob = {
 export type WorkerDependencies = {
   claimJob: () => Promise<TranscriptionJob | null>;
   renewLease: (job: TranscriptionJob) => Promise<boolean>;
-  transcribe: (job: TranscriptionJob, signal: AbortSignal) => Promise<string>;
-  completeJob: (job: TranscriptionJob, transcript: string) => Promise<boolean>;
+  transcribe: (job: TranscriptionJob, signal: AbortSignal) => Promise<string | TranscriptionOutput>;
+  completeJob: (
+    job: TranscriptionJob,
+    transcript: string,
+    speakerSegments?: SpeakerSegment[] | null,
+  ) => Promise<boolean>;
   releaseJob: (job: TranscriptionJob) => Promise<boolean>;
   failJob: (job: TranscriptionJob) => Promise<"retry" | "failed" | "stale">;
   log?: (event: string, jobId?: string, result?: string) => void;
@@ -89,11 +100,13 @@ export async function processNextTranscriptionJob(
 
   try {
     if (controller.signal.aborted) throw new Error("worker_stopped");
-    const transcript = await dependencies.transcribe(job, controller.signal);
+    const output = await dependencies.transcribe(job, controller.signal);
+    const transcript = typeof output === "string" ? output : output.text;
+    const speakerSegments = typeof output === "string" ? null : (output.speakerSegments ?? null);
     if (controller.signal.aborted) throw new Error("lease_lost");
     if (!transcript.trim()) throw new Error("empty_transcript");
 
-    const completed = await dependencies.completeJob(job, transcript);
+    const completed = await dependencies.completeJob(job, transcript, speakerSegments);
     dependencies.log?.(completed ? "transcription_completed" : "transcription_result_discarded", job.jobId);
   } catch {
     if (options.signal?.aborted) {

@@ -1,5 +1,6 @@
 import { buildMeetingMarkdown, buildMeetingText } from "@/lib/meetings/export";
 import { isMeetingNotesDraft } from "@/lib/meetings/notes";
+import { parseSpeakerSegments } from "@/lib/meetings/speaker-segments";
 import { isMeetingId } from "@/lib/meetings/validation";
 
 type ExportUser = { id: string };
@@ -7,6 +8,8 @@ type ExportMeeting = {
   title: string;
   meeting_date: string;
   notes_json: unknown;
+  raw_speaker_segments?: unknown;
+  edited_speaker_segments?: unknown;
 };
 
 export type MeetingExportDependencies = {
@@ -44,7 +47,15 @@ export function createMeetingExportHandler(dependencies: MeetingExportDependenci
         return notFound();
       }
 
-      const exportData = { title: data.title, meetingDate: data.meeting_date, notes: data.notes_json };
+      const speakerSegments =
+        parseSpeakerSegments(data.edited_speaker_segments) ??
+        parseSpeakerSegments(data.raw_speaker_segments);
+      const exportData = {
+        title: data.title,
+        meetingDate: data.meeting_date,
+        notes: data.notes_json,
+        speakerSegments,
+      };
       const extension = format === "markdown" ? "md" : "txt";
       const body = format === "markdown" ? buildMeetingMarkdown(exportData) : buildMeetingText(exportData);
       return new Response(body, {

@@ -9,6 +9,7 @@ import { createMeetingForOwner, getMeetingForOwner } from "@/lib/meetings/querie
 import { deleteMeetingCompletely } from "@/lib/meetings/deletion";
 import { isMissingStorageObjectError } from "@/lib/audio/storage-errors";
 import { parseEditableMeetingNotes, validateEditedTranscript } from "@/lib/meetings/editing";
+import { parseEditableSpeakerSegments, type SpeakerSegment } from "@/lib/meetings/speaker-segments";
 import type { MeetingEditActionState } from "@/lib/meetings/action-state";
 
 function readTextField(formData: FormData, name: string) {
@@ -155,19 +156,21 @@ export async function saveMeetingEdits(_previousState: MeetingEditActionState, f
 
   const transcriptEdit = editType === "transcript";
   const notesEdit = editType === "notes";
-  if (!transcriptEdit && !notesEdit) {
+  const speakerSegmentsEdit = editType === "speaker_segments";
+  if (!transcriptEdit && !notesEdit && !speakerSegmentsEdit) {
     return { ok: false, message: "Perubahan belum dapat disimpan. Muat ulang halaman dan coba lagi." };
   }
 
   let editedTranscript: string | null = null;
   let notesJson: object | null = null;
+  let editedSpeakerSegments: SpeakerSegment[] | null = null;
 
   if (transcriptEdit) {
     editedTranscript = readTextField(formData, "editedTranscript");
     if (!validateEditedTranscript(editedTranscript)) {
       return { ok: false, message: "Transkrip terlalu panjang untuk disimpan." };
     }
-  } else {
+  } else if (notesEdit) {
     const parsedNotes = parseEditableMeetingNotes(readTextField(formData, "notesJson"));
     if (!parsedNotes.ok) {
       return {
@@ -178,6 +181,17 @@ export async function saveMeetingEdits(_previousState: MeetingEditActionState, f
       };
     }
     notesJson = parsedNotes.value;
+  } else {
+    const parsedSegments = parseEditableSpeakerSegments(readTextField(formData, "speakerSegmentsJson"));
+    if (!parsedSegments.ok) {
+      return {
+        ok: false,
+        message: parsedSegments.reason === "too_large"
+          ? "Daftar segmen pembicara terlalu panjang untuk disimpan."
+          : "Pastikan setiap segmen memiliki label pembicara dan teks yang valid.",
+      };
+    }
+    editedSpeakerSegments = parsedSegments.value;
   }
 
   try {
@@ -188,6 +202,8 @@ export async function saveMeetingEdits(_previousState: MeetingEditActionState, f
       p_edited_transcript: editedTranscript,
       p_update_notes: notesEdit,
       p_notes_json: notesJson,
+      p_update_speaker_segments: speakerSegmentsEdit,
+      p_edited_speaker_segments: editedSpeakerSegments,
     });
 
     if (error || data !== true) {
