@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "worker": "node --env-file-if-exists=.env.local --import tsx scripts/worker.ts",
-    "ws": "node --env-file-if-exists=.env.local --import tsx scripts/ws-gateway.ts"
+    "ws": "node --env-file-if-exists=.env.local --import tsx scripts/ws-gateway.ts",
+    "call-ws": "node --env-file-if-exists=.env.local --import tsx scripts/call-signaling.ts"
   },
   "repository": {
     "type": "git",

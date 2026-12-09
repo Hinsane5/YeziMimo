@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeleteMeetingForm } from "@/app/meetings/DeleteMeetingForm";
 import { AudioCapturePanel } from "@/app/meetings/AudioCapturePanel";
+import { InAppCallPanel } from "@/app/meetings/InAppCallPanel";
 import { MeetingNotesEditor } from "@/app/meetings/MeetingNotesEditor";
 import { SpeakerSegmentsEditor } from "@/app/meetings/SpeakerSegmentsEditor";
 import { TranscriptEditor } from "@/app/meetings/TranscriptEditor";
@@ -110,6 +111,10 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
                 <>
                   <p className="audio-card-intro">Rekam percakapan melalui mikrofon atau pilih file untuk ditinjau sebelum diunggah.</p>
                   <AudioCapturePanel meetingId={meeting.id} />
+                  <hr className="my-6 border-neutral-200" />
+                  <p className="eyebrow"><span className="eyebrow-line" /> PANGGILAN DALAM APLIKASI (B1.4)</p>
+                  <h3 className="text-base font-semibold">Ruang panggilan suara/video</h3>
+                  <InAppCallPanel participantRole="host" meetingId={meeting.id} />
                 </>
               )}
             </section>
