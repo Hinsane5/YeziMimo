@@ -16,6 +16,7 @@ import {
 } from "@/lib/audio/validation";
 
 type CaptureState = "idle" | "requesting" | "recording" | "stopping";
+type LiveStatus = "idle" | "connecting" | "live" | "paused";
 type UploadTicket = {
   bucket: string;
   path: string;
@@ -38,11 +39,16 @@ export function AudioCapturePanel({ meetingId }: { meetingId: string }) {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [needsFinalize, setNeedsFinalize] = useState(false);
+  const [livePreviewEnabled, setLivePreviewEnabled] = useState(true);
+  const [liveStatus, setLiveStatus] = useState<LiveStatus>("idle");
+  const [liveSegments, setLiveSegments] = useState<string[]>([]);
   const mountedRef = useRef(true);
   const recorderFailedRef = useRef(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const wsRef = useRef<WebSocket | null>(null);
+  const liveChunkBufferRef = useRef<Blob[]>([]);
   const startTimeRef = useRef<number | null>(null);
   const durationTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const exceededLimitRef = useRef(false);
@@ -91,6 +97,10 @@ export function AudioCapturePanel({ meetingId }: { meetingId: string }) {
     return () => {
       mountedRef.current = false;
       if (durationTimerRef.current) clearInterval(durationTimerRef.current);
+      if (wsRef.current) {
+        wsRef.current.close();
+        wsRef.current = null;
+      }
       if (recorderRef.current?.state === "recording") recorderRef.current.stop();
       streamRef.current?.getTracks().forEach((track) => { track.stop(); });
     };
@@ -101,7 +111,71 @@ export function AudioCapturePanel({ meetingId }: { meetingId: string }) {
     setPreviewUrl(null);
   }
 
+  function closeLiveSocket() {
+    if (wsRef.current) {
+      wsRef.current.close();
+      wsRef.current = null;
+    }
+    liveChunkBufferRef.current = [];
+  }
+
+  async function connectLivePreview(mimeType: string) {
+    setLiveStatus("connecting");
+    try {
+      const response = await fetch(`/api/meetings/${meetingId}/realtime-ticket`, { method: "POST" });
+      if (!response.ok || !mountedRef.current || recorderRef.current?.state !== "recording") {
+        if (mountedRef.current) setLiveStatus("paused");
+        return;
+      }
+      const data = (await response.json()) as { ticket?: string; wsUrl?: string };
+      if (!data.ticket || !data.wsUrl) {
+        if (mountedRef.current) setLiveStatus("paused");
+        return;
+      }
+
+      const ws = new WebSocket(`${data.wsUrl}?ticket=${encodeURIComponent(data.ticket)}`);
+      wsRef.current = ws;
+
+      ws.addEventListener("open", () => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "config", mimeType }));
+        }
+      });
+      ws.addEventListener("message", (event) => {
+        if (!mountedRef.current) return;
+        try {
+          const msg = JSON.parse(String(event.data)) as { type?: string; text?: string };
+          if (msg.type === "ready") {
+            setLiveStatus("live");
+          } else if (msg.type === "transcript" && typeof msg.text === "string" && msg.text.trim()) {
+            const text = msg.text.trim();
+            setLiveSegments((prev) => [...prev, text]);
+          } else if (msg.type === "error") {
+            setLiveStatus("paused");
+          }
+        } catch {
+          // Ignore malformed server messages.
+        }
+      });
+      ws.addEventListener("error", () => {
+        if (mountedRef.current && recorderRef.current?.state === "recording") {
+          setLiveStatus("paused");
+        }
+      });
+      ws.addEventListener("close", () => {
+        if (wsRef.current === ws) wsRef.current = null;
+        if (mountedRef.current && recorderRef.current?.state === "recording") {
+          setLiveStatus("paused");
+        }
+      });
+    } catch {
+      if (mountedRef.current) setLiveStatus("paused");
+    }
+  }
+
   function finishRecording(recorder: MediaRecorder, mimeType: string) {
+    closeLiveSocket();
+    setLiveStatus("idle");
     if (durationTimerRef.current) clearInterval(durationTimerRef.current);
     durationTimerRef.current = null;
     setCaptureState("idle");
@@ -149,6 +223,8 @@ export function AudioCapturePanel({ meetingId }: { meetingId: string }) {
     setErrorMessage(null);
     setNoticeMessage(null);
     setElapsedSeconds(0);
+    setLiveSegments([]);
+    setLiveStatus("idle");
     clearPreview();
 
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
@@ -200,6 +276,23 @@ export function AudioCapturePanel({ meetingId }: { meetingId: string }) {
           return;
         }
         chunksRef.current.push(event.data);
+        if (wsRef.current?.readyState === WebSocket.OPEN) {
+          liveChunkBufferRef.current.push(event.data);
+          if (liveChunkBufferRef.current.length >= 3) {
+            const headerChunk = chunksRef.current[0];
+            const batch =
+              headerChunk && liveChunkBufferRef.current[0] !== headerChunk
+                ? [headerChunk, ...liveChunkBufferRef.current]
+                : [...liveChunkBufferRef.current];
+            liveChunkBufferRef.current = [];
+            const payloadBlob = new Blob(batch, { type: recorder.mimeType || mimeType });
+            void payloadBlob.arrayBuffer().then((buf) => {
+              if (wsRef.current?.readyState === WebSocket.OPEN) {
+                wsRef.current.send(buf);
+              }
+            }).catch(() => undefined);
+          }
+        }
       });
       recorder.addEventListener("stop", () => finishRecording(recorder, mimeType), { once: true });
       recorder.addEventListener("error", () => {
@@ -211,6 +304,9 @@ export function AudioCapturePanel({ meetingId }: { meetingId: string }) {
       recorder.start(1000);
       startTimeRef.current = Date.now();
       setCaptureState("recording");
+      if (livePreviewEnabled) {
+        void connectLivePreview(mimeType);
+      }
       durationTimerRef.current = setInterval(() => {
         if (startTimeRef.current !== null) {
           setElapsedSeconds(Math.floor((Date.now() - startTimeRef.current) / 1000));
@@ -407,6 +503,41 @@ export function AudioCapturePanel({ meetingId }: { meetingId: string }) {
         />
       </div>
       <p id="audio-file-help" className="audio-file-help">Format MP3, M4A, WAV, atau WebM · maksimum 100 MB (file &gt;25 MB dipecah otomatis di worker). Mikrofon memerlukan izin browser dan HTTPS atau localhost.</p>
+
+      <label className="audio-file-help" style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}>
+        <input
+          type="checkbox"
+          checked={livePreviewEnabled}
+          onChange={(e) => setLivePreviewEnabled(e.currentTarget.checked)}
+          disabled={captureState !== "idle"}
+        />
+        Aktifkan pratinjau transkrip langsung (WebSocket lokal)
+      </label>
+
+      {captureState === "recording" || liveSegments.length > 0 ? (
+        <div className="audio-preview" aria-live="polite">
+          <div className="audio-preview-heading">
+            <strong>Pratinjau transkrip langsung</strong>
+            <span className="audio-preview-size">
+              {liveStatus === "live"
+                ? "Terhubung"
+                : liveStatus === "connecting"
+                  ? "Menghubungkan…"
+                  : liveStatus === "paused"
+                    ? "Terjeda — rekaman tetap berjalan"
+                    : "Selesai"}
+            </span>
+          </div>
+          <p className="audio-file-help">
+            Draf pratinjau sementara — hasil transkrip final dan notulen tetap diproses setelah rekaman diunggah.
+          </p>
+          {liveSegments.length > 0 ? (
+            <p style={{ whiteSpace: "pre-wrap", marginTop: "0.5rem" }}>{liveSegments.join(" ")}</p>
+          ) : (
+            <p className="audio-file-help">Menunggu ucapan dari mikrofon…</p>
+          )}
+        </div>
+      ) : null}
 
       {errorMessage ? <p className="audio-feedback audio-feedback-error" role="alert">{errorMessage}</p> : null}
       {noticeMessage ? <p className="audio-feedback audio-feedback-notice" role="status">{noticeMessage}</p> : null}

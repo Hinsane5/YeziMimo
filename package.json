@@ -13,7 +13,8 @@
     "lint": "biome lint .",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "worker": "node --env-file-if-exists=.env.local --import tsx scripts/worker.ts"
+    "worker": "node --env-file-if-exists=.env.local --import tsx scripts/worker.ts",
+    "ws": "node --env-file-if-exists=.env.local --import tsx scripts/ws-gateway.ts"
   },
   "repository": {
     "type": "git",
