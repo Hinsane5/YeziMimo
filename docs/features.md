@@ -2,9 +2,11 @@
 
 Dokumen ini menjelaskan perilaku MVP. ID F mengacu ke [PRD](prd.md); ID B mengacu ke [backlog](backlog.md).
 
-## Mode uji B0.10 — transkripsi Qwen saja
+## Status runtime saat ini (2026-12-09) dan riwayat uji B0.10 (2026-10-14)
 
-Pada uji terbatas B0.10, aplikasi memproses rapat umum dengan model Qwen dasar melalui service privat. Setelah transkripsi selesai, tampilkan bahwa **transkrip siap ditinjau** dan sediakan edit transkrip. Notulen, ekspor notulen, dan retry notulen tidak ditampilkan sebagai hasil uji; model ASR tidak diminta membuat ringkasan, keputusan, atau tugas. Bila ASR gagal, audio privat tetap ada, pesan aman ditampilkan, dan pemilik dapat mencoba transkripsi lagi. Jalur lama MVP di bawah adalah riwayat perilaku sebelum uji; [penerimaan S01–S06](manual-acceptance.md) tetap terhalang.
+**Runtime rapat umum saat ini (2026-12-09):** aplikasi memproses transkripsi melalui service lokal loopback `Qwen3-ASR-0.6B` dan menyusun draf notulen melalui Ollama lokal loopback (default `llama3.2`; B0.9 diuji `qwen2.5:0.5b`) tanpa `OPENAI_API_KEY`. [Penerimaan S01–S06](manual-acceptance.md) ditutup parsial: S01, S04, S05, dan S06 `LULUS`; S02 dan S03 tetap `TERHALANG`.
+
+**Riwayat uji terbatas B0.10 (2026-10-14):** pada uji terbatas transkripsi saja, aplikasi hanya memproses transkrip Qwen dasar tanpa menampilkan notulen, ekspor notulen, atau retry notulen (T01–T05 `LULUS`, T06 `TERHALANG`; lihat [plan selesai](plans/completed/04-qwen-transcription-trial.md)).
 
 ## F01 — Akun dan daftar rapat
 

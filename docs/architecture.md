@@ -17,12 +17,12 @@ flowchart LR
     W --> J[Job di PostgreSQL]
     K[Node worker] --> J
     K --> S
-    K --> O[OpenAI transcription API]
-    K --> L[OpenAI text model]
+    K --> Q[Qwen ASR loopback]
+    K --> L[Ollama loopback]
     K --> D
 ```
 
-Diagram di atas menggambarkan implementasi MVP sekarang. Target roadmap mengganti jalur audio eksternal dengan layanan ASR privat yang dioperasikan proyek. Audio tidak dikirim ke API speech-to-text pihak ketiga. Model teks pembuat notulen adalah pemrosesan terpisah; saat ini MVP masih memakai OpenAI API untuk langkah tersebut.
+Diagram di atas menggambarkan jalur runtime aktif per 2026-12-09 (rapat umum, lokal tanpa OpenAI). Adapter OpenAI lama (`src/lib/worker/openai-transcription.ts`, `src/lib/worker/openai-summary.ts`) masih ada di repositori sebagai riwayat implementasi awal tetapi tidak dipanggil oleh `scripts/worker.ts` maupun `src/lib/worker/worker-runtime.ts`. Target roadmap mengganti setup uji lokal ini dengan layanan ASR privat teruji (B1.6–B1.8); model teks pembuat notulen adalah alur terpisah yang kebijakannya dicatat pada [discovery B1.5](b1.5-discovery.md) dan [ADR 0001](adr/0001-no-openai-api-private-ai-paths.md).
 
 ## Arsitektur target ASR mandiri
 
@@ -49,7 +49,7 @@ Target ini belum diimplementasikan. Node worker tetap mengelola antrean dan meng
 
 Kamus domain dan adaptasi istilah berjalan di dalam pipeline ASR yang di-host sendiri. Raw transcript tetap immutable; transkrip terkoreksi dan kandidat istilah disimpan terpisah. ASR tidak boleh diam-diam beralih ke API transkripsi eksternal bila service internal gagal.
 
-MVP masih mengirim transkrip ke OpenAI Notes API. Sebelum data konsultasi atau rapat kesehatan nyata diproses, B1.5 harus memutuskan apakah model teks eksternal memenuhi kebutuhan alur tersebut atau harus diganti dengan model teks self-hosted/penyedia yang telah disetujui. Self-hosting audio ASR tidak berarti transkrip tetap berada di dalam infrastruktur proyek.
+Implementasi awal MVP sempat mengirim transkrip ke OpenAI Notes API; sejak 2026-12-09 runtime aktif mengirim transkrip ke **Ollama lokal loopback** tanpa `OPENAI_API_KEY` ([ADR 0001](adr/0001-no-openai-api-private-ai-paths.md)). Pengiriman transkrip kesehatan ke model teks eksternal pihak ketiga mana pun tetap `TERHALANG` sampai tinjauan privasi, kontrak/DPA, dan persetujuan organisasi selesai. Penggunaan Ollama lokal sendiri juga tidak otomatis memenuhi persyaratan data kesehatan (penyimpanan Supabase, kontrol akses, retensi, audit, dan evaluasi klinis tetap wajib ditinjau; lihat [discovery B1.5](b1.5-discovery.md)).
 
 ## Alur data
 
@@ -60,7 +60,8 @@ sequenceDiagram
     participant Store as Supabase Storage
     participant DB as PostgreSQL
     participant Worker as Node worker
-    participant AI as OpenAI API
+    participant ASR as Qwen ASR loopback
+    participant LLM as Ollama loopback
     User->>Web: Rekam atau pilih audio
     Web->>Web: Server memeriksa sesi, pemilik, format, dan ukuran
     Web->>Store: Unggah langsung ke bucket private dengan token terbatas
@@ -68,12 +69,12 @@ sequenceDiagram
     Web->>DB: RPC atomik menyimpan metadata audio dan job queued
     Worker->>DB: Klaim job secara atomik
     Worker->>Store: Baca audio privat
-    Worker->>AI: Minta transkrip
-    AI-->>Worker: Transkrip
+    Worker->>ASR: Minta transkrip (Bearer token loopback)
+    ASR-->>Worker: Transkrip mentah
     Worker->>DB: Simpan transkrip, status summarizing, dan job notulen
-    Worker->>AI: Minta draf notulen terstruktur
-    AI-->>Worker: Ringkasan, keputusan, tindak lanjut
-    Worker->>DB: Simpan draf dan status ready
+    Worker->>LLM: Minta draf notulen terstruktur (JSON schema)
+    LLM-->>Worker: Ringkasan, keputusan, tindak lanjut
+    Worker->>DB: Verifikasi bukti verbatim, simpan draf dan status ready
     Web->>DB: Baca status dan hasil milik pengguna
     User->>Web: Edit, simpan, unduh
 ```
@@ -86,9 +87,9 @@ sequenceDiagram
 | Tampilan | Tailwind CSS | UI responsif dengan setup sederhana. |
 | Perekaman | `getUserMedia()` + `MediaRecorder` | API browser untuk mikrofon; perlu izin dan HTTPS/localhost. |
 | Akun/data/file | Supabase Auth + PostgreSQL + private Storage | Satu layanan untuk akun, data, dan audio; RLS membatasi akses per pemilik. |
-| Transkripsi MVP saat ini | OpenAI File Transcription API, model `gpt-transcribe` | Implementasi yang sudah ada; memproses rekaman lengkap, batas API 25 MB. Akan diganti setelah DX02 selesai. |
+| Transkripsi MVP saat ini (lokal) | Service privat loopback `Qwen3-ASR-0.6B` (`QWEN_ASR_URL`) | Runtime aktif sejak 2026-12-09 tanpa `OPENAI_API_KEY`; batas unggahan 25 MB tetap berlaku. Adapter OpenAI lama (`gpt-transcribe`) tidak lagi terhubung. Bukan pilihan final B1.6. |
 | Transkripsi target | Layanan ASR privat dengan model open-source yang di-host sendiri dan diadaptasi bila terbukti bermanfaat | Menghindari pengiriman audio ke API speech-to-text pihak ketiga; Qwen3-ASR-0.6B dasar adalah kandidat uji awal, sedangkan pilihan final, lisensi, dataset, serving, dan compute harus lulus B1.6–B1.8. |
-| Notulen | OpenAI Responses API + Structured Outputs, model `gpt-5.4-mini` | Menghasilkan struktur JSON yang konsisten untuk ringkasan, keputusan, dan tindak lanjut. |
+| Notulen | Ollama lokal loopback (`/api/chat`, default `llama3.2`; B0.9 diuji `qwen2.5:0.5b`) dengan JSON schema ketat | Menghasilkan struktur JSON yang konsisten untuk ringkasan, keputusan, dan tindak lanjut tanpa `OPENAI_API_KEY`; adapter OpenAI lama (`gpt-5.4-mini`) tidak terhubung. |
 | Unggah audio | Supabase signed upload URL; TUS (`tus-js-client`) untuk file >6 MB | File besar dapat dilanjutkan dan tidak melewati server Next.js; otorisasi object tetap diperiksa Storage. |
 | Pekerjaan lama | Node.js worker + tabel jobs di PostgreSQL | Pemrosesan AI tidak menahan request web; status dan percobaan ulang tersimpan. |
 
@@ -110,7 +111,7 @@ Worker mengklaim satu job antrean atau lease kedaluwarsa dengan `FOR UPDATE SKIP
 
 RPC `finalize_meeting_audio` hanya dapat dipanggil dengan service role server, sehingga klien tidak dapat melewati pemeriksaan sesi, kepemilikan, ukuran, dan signature audio yang dilakukan route handler.
 
-`notes_json` mengikuti skema JSON ketat yang dipakai OpenAI Structured Outputs dan TypeScript:
+`notes_json` mengikuti skema JSON ketat (`MEETING_NOTES_JSON_SCHEMA`) yang dikirim ke Ollama (`format`) dan diverifikasi oleh TypeScript (`sanitizeOllamaNotesOutput`, `parseMeetingNotesDraft`):
 
 ```json
 {
@@ -130,7 +131,7 @@ Migrasi `supabase/migrations/20261009140000_structured_meeting_notes.sql` membua
 
 ## Keamanan dan privasi
 
-- Client memakai Supabase publishable key dan sesi pengguna. Service role key serta OpenAI API key hanya ada di server/worker.
+- Client memakai Supabase publishable key dan sesi pengguna. `SUPABASE_SERVICE_ROLE_KEY` dan `QWEN_ASR_SERVICE_TOKEN` hanya ada di server/worker; proyek tidak memakai `OPENAI_API_KEY`.
 - Tabel dan bucket memakai Row Level Security; bucket tidak publik. Server menerbitkan token unggah hanya setelah sesi dan kepemilikan rapat diperiksa. Unggahan sampai 6 MB memakai upload biasa, sedangkan file lebih besar memakai TUS langsung ke Storage.
 - Sebelum job dibuat, server mengunduh object hanya melalui akses pemilik dan memeriksa ukuran aktual serta format konten. Pemeriksaan WAV memerlukan chunk audio `fmt `; MP4/WebM harus memiliki trek audio dan tidak boleh memiliki trek video. Setelah verifikasi server memanggil RPC atomik. Jika browser terputus setelah object selesai diunggah, halaman detail mencoba menyelesaikan metadata/job saat dibuka lagi. Sesi TUS yang tidak selesai dikelola Storage dan kedaluwarsa sesuai retensi provider.
 - Server Actions memeriksa sesi terverifikasi dan kepemilikan sebelum mengubah data rapat. Route Handlers unggah memeriksa sesi dan kepemilikan sebelum menerbitkan token, membaca atau membersihkan object, dan menyimpan metadata; RLS tetap menjadi batas otorisasi akhir.

@@ -2,7 +2,7 @@
 
 ## Status
 
-Dokumen ini adalah arah produk dan backlog setelah MVP, bukan fitur yang sudah tersedia. YeziMimo saat ini hanya memproses rapat umum. Status MVP dan penerimaan B0.9 tetap mengikuti README dan panduan verifikasi manual.
+Dokumen ini adalah arah produk dan backlog setelah MVP, bukan fitur kesehatan yang sudah tersedia. YeziMimo saat ini memproses rapat umum. Pada 2026-12-09, B1.5 dibuka untuk discovery dokumenter saja; penerimaan B0.9 tetap parsial (S01/S04/S05/S06 `LULUS`, S02/S03 `TERHALANG`). Lihat [plan aktif](plans/active-b1.5-discovery.md); B1.6–B1.12 dan pilot tetap menunggu gerbang.
 
 ## Sasaran perluasan
 
@@ -27,7 +27,7 @@ Istilah khusus dapat mencakup nama penyakit/obat/prosedur, singkatan klinis, ist
 
 Petunjuk istilah bukan bukti bahwa sebuah kata benar-benar diucapkan. Jangan memasukkan istilah ke transkrip hanya karena ada di kamus. Ukur dua sisi kualitas: istilah yang benar tertangkap dan false insertion (istilah yang muncul padahal tidak terdengar). Jika audio tidak cukup jelas, tandai untuk ditinjau dan jangan menebak.
 
-Implementasi MVP sekarang memakai API transkripsi eksternal. Dokumentasi API itu menjelaskan bahwa prompt/kata kunci hanya petunjuk dan dapat mendorong istilah yang tidak diucapkan; ini menjadi alasan untuk mengukur false insertion. Target roadmap tidak memakai API speech-to-text tersebut: B1.6 memilih model open-source yang di-host sendiri, dan B1.9 membandingkan metode adaptasi istilah pada model terpilih. Lihat [panduan transkripsi OpenAI](https://developers.openai.com/api/docs/guides/speech-to-text) hanya untuk perilaku implementasi MVP saat ini.
+Implementasi awal MVP sempat memakai API transkripsi eksternal (OpenAI), yang dokumentasinya menjelaskan bahwa prompt/kata kunci hanya petunjuk dan dapat mendorong istilah yang tidak diucapkan — ini menjadi alasan untuk mengukur false insertion. Sejak 2026-12-09, runtime aktif memakai service lokal loopback `Qwen3-ASR-0.6B` tanpa `OPENAI_API_KEY` (adapter OpenAI lama tidak terhubung), namun itu baru kandidat uji lokal awal: B1.6 memilih model open-source produksi yang di-host sendiri, dan B1.9 membandingkan metode adaptasi istilah pada model terpilih. Lihat [panduan transkripsi OpenAI](https://developers.openai.com/api/docs/guides/speech-to-text) hanya sebagai referensi historis perilaku prompt API eksternal.
 
 ## Perilaku template
 
@@ -45,7 +45,7 @@ Persetujuan untuk merekam perlu ditangani sebelum perekaman dan dicatat sesuai a
 
 ## Gerbang privasi, keamanan, dan penggunaan
 
-Sebelum pilot memakai data nyata, backlog B1.5 harus menetapkan pihak pengendali/pemroses, tujuan dan dasar pemrosesan, pemberitahuan/persetujuan yang sesuai konteks, minimisasi data, akses organisasi, masa retensi, prosedur penghapusan, penanganan insiden, lokasi dan transfer data, serta persyaratan kontrak dengan penyedia AI dan hosting. ASR target di-host dan dioperasikan sendiri, tetapi hosting mandiri saja tidak memenuhi seluruh persyaratan. Teks transkrip saat ini juga dapat dikirim ke OpenAI Notes API untuk membuat ringkasan; keputusan memakai model teks eksternal atau self-hosted harus dibuat tersendiri sebelum data kesehatan nyata diproses. Kunci API pribadi pengembang tidak cukup untuk membuktikan bahwa penggunaan suatu institusi memenuhi kewajibannya.
+Sebelum pilot memakai data nyata, backlog B1.5 harus menetapkan pihak pengendali/pemroses, tujuan dan dasar pemrosesan, pemberitahuan/persetujuan yang sesuai konteks, minimisasi data, akses organisasi, masa retensi, prosedur penghapusan, penanganan insiden, lokasi dan transfer data, serta persyaratan kontrak dengan penyedia AI dan hosting. ASR target di-host dan dioperasikan sendiri, tetapi hosting mandiri saja tidak memenuhi seluruh persyaratan. Pada runtime 2026-12-09, teks transkrip dikirim ke **Ollama lokal loopback** (bukan OpenAI Notes API; lihat [ADR 0001](adr/0001-no-openai-api-private-ai-paths.md) dan [discovery B1.5](b1.5-discovery.md)), namun pengiriman transkrip kesehatan ke model teks eksternal pihak ketiga mana pun tetap `TERHALANG` dan menjalankan model secara lokal saja belum membuktikan kepatuhan data kesehatan. Kunci API pribadi atau host lokal pengembang tidak cukup untuk membuktikan bahwa penggunaan suatu institusi memenuhi kewajibannya.
 
 Data kesehatan merupakan kategori data pribadi spesifik dalam UU Pelindungan Data Pribadi. Penggunaan kesehatan juga perlu ditinjau terhadap aturan rekam medis dan kesehatan yang berlaku; fitur ini belum dirancang atau dinilai sebagai sistem rekam medis elektronik. Aturan, putusan, kebijakan institusi, dan syarat penyedia dapat berubah atau bergantung pada konteks; minta tinjauan privasi/regulasi untuk lingkungan dan alur yang benar-benar akan dipakai.
 
@@ -72,4 +72,4 @@ Pilot domain tidak dimulai hanya karena template atau kamus sudah bekerja. Syara
 
 ## Backlog terkait
 
-Urutan dan dependensi yang bisa diperiksa ada di [backlog](backlog.md), mulai dari B1.5. Plan antre Orca untuk B1.5–B1.12 ada di [04-healthcare-and-self-hosted-asr.md](plans/04-healthcare-and-self-hosted-asr.md); [penunjuk plan aktif](plans/README.md) menentukan kapan pekerjaan boleh dimulai. Rapat tim kesehatan dan konsultasi pasien–dokter sama-sama menjadi sasaran produk, tetapi memiliki alur serta gerbang yang berbeda. Backlog ASR memindahkan audio dari API speech-to-text eksternal ke model open-source self-hosted setelah dataset, evaluasi, dan infrastruktur siap.
+Urutan dan dependensi yang bisa diperiksa ada di [backlog](backlog.md), mulai dari B1.5. Scope aktif B1.5 ada di [plan discovery](plans/active-b1.5-discovery.md); plan gabungan B1.5–B1.12 ada di [04-healthcare-and-self-hosted-asr.md](plans/04-healthcare-and-self-hosted-asr.md), tetapi B1.6–B1.12 masih antre. [Penunjuk plan aktif](plans/README.md) menentukan pekerjaan yang boleh dimulai. Rapat tim kesehatan dan konsultasi pasien–dokter memiliki alur serta gerbang berbeda. Backlog ASR menargetkan migrasi audio ke model open-source self-hosted setelah seleksi, data, evaluasi, dan infrastruktur siap.

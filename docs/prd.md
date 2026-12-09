@@ -82,7 +82,9 @@ Perilaku detail dan kasus tepi ada di [features.md](features.md).
 
 ## Kriteria sukses MVP
 
-**Uji terbatas baru B0.10 (2026-10-14):** pemilik memilih transkripsi saja melalui aplikasi dengan Qwen3-ASR-0.6B lokal dan tanpa OpenAI API. [Kriteria T01–T06](qwen-transcription-acceptance.md) terpisah dari S01–S06 di bawah. Uji ini tidak menghasilkan notulen, tidak menerima data pasien nyata, dan tidak membuktikan MVP lama atau model produksi lulus. S01–S06 tetap `TERHALANG` sampai alur aslinya diuji atau diputuskan kembali secara eksplisit.
+**Uji terbatas B0.10 (2026-10-14, historis):** pemilik memilih transkripsi saja melalui aplikasi dengan Qwen3-ASR-0.6B lokal dan tanpa OpenAI API. [Kriteria T01–T06](qwen-transcription-acceptance.md) terpisah dari S01–S06 di bawah (T01–T05 `LULUS`, T06 `TERHALANG`).
+
+**Pembaruan status B0.9 (2026-12-09):** penerimaan B0.9 ditutup **parsial** memakai jalur lokal tanpa OpenAI (`Qwen3-ASR-0.6B` loopback + Ollama lokal `qwen2.5:0.5b`): S01, S04, S05, dan S06 `LULUS` pada audio sintetis; S02 dan S03 tetap `TERHALANG` karena tiga rekaman Bahasa Indonesia berizin beserta transkrip acuan manual belum tersedia. Discovery dokumenter B1.5 dibuka secara terbatas ([hasil discovery B1.5](b1.5-discovery.md)); B1.6–B1.12 dan data kesehatan nyata tetap tertutup (`NO-GO`).
 
 Pengujian penerimaan dilakukan dengan sekurangnya tiga rekaman berbahasa Indonesia yang disetujui pemiliknya: rapat bersih, rapat dengan dua pembicara, dan audio kurang jernih. Simpan transkrip acuan manual untuk membandingkan hasil.
 
@@ -112,8 +114,8 @@ Kriteria ini berlaku setelah B0.9 dan sebelum pilot kesehatan, baik rapat profes
 
 ## Asumsi dan ketergantungan
 
-- Pengembang menyediakan proyek Supabase dan kunci OpenAI; penggunaan layanan tersebut dapat menimbulkan biaya.
-- Implementasi MVP saat ini masih memakai API transkripsi OpenAI dan model teks OpenAI; DX02 adalah roadmap, belum ada perubahan kode layanan.
+- Pengembang menyediakan proyek Supabase serta runtime lokal untuk service Qwen ASR loopback dan Ollama loopback; penggunaan layanan cloud (seperti Supabase) dapat menimbulkan biaya.
+- Implementasi awal MVP sempat memakai OpenAI API, tetapi sejak 2026-12-09 runtime aktif memakai service lokal loopback `Qwen3-ASR-0.6B` dan `Ollama` tanpa `OPENAI_API_KEY` ([ADR 0001](adr/0001-no-openai-api-private-ai-paths.md)); adapter OpenAI lama di repo tidak terhubung. Seleksi model ASR produksi dan migrasi penuh DX02 (B1.6–B1.8) tetap merupakan roadmap.
 - Rekaman rapat yang panjang mungkin melewati batas 25 MB API transkripsi. MVP menolak file yang melewati batas; kompresi/pemecahan audio adalah pengembangan berikutnya.
 - Browser meminta izin mikrofon. Kualitas suara dan format rekaman dapat berbeda antar browser.
 - Pengguna memiliki izin untuk merekam dan memproses percakapan peserta.

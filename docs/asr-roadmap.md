@@ -2,11 +2,11 @@
 
 ## Status dan keputusan
 
-Kode MVP sekarang menggunakan OpenAI File Transcription API. Roadmap menggantinya dengan layanan Automatic Speech Recognition (ASR) yang dioperasikan YeziMimo, berbasis model open-source yang di-host dan di-fine-tune sendiri. Audio tidak akan dikirim ke API speech-to-text pihak ketiga pada arsitektur target.
+Implementasi awal MVP sempat menggunakan OpenAI File Transcription API (file adapter masih tersisa di repo tetapi tidak terhubung ke worker aktif). Sejak 2026-12-09, runtime lokal MVP menggunakan service privat loopback `Qwen3-ASR-0.6B` tanpa `OPENAI_API_KEY` ([ADR 0001](adr/0001-no-openai-api-private-ai-paths.md)). Roadmap produksi (B1.6–B1.8) tetap menargetkan layanan Automatic Speech Recognition (ASR) yang dioperasikan YeziMimo berbasis model open-source terpilih yang di-host dan di-fine-tune sendiri; audio tidak akan dikirim ke API speech-to-text pihak ketiga pada arsitektur target.
 
 Pengguna memilih `Qwen/Qwen3-ASR-0.6B` **model dasar** untuk uji lokal awal setelah checkpoint fine-tuned menurunkan hasil pada uji MEDISCO. Ini belum menyelesaikan pemilihan formal B1.6: lisensi, pembanding model, teknik adaptasi istilah, kebutuhan GPU, dan bentuk serving masih perlu dibuktikan sesuai acceptance criteria. Rencana ini tidak mengasumsikan kita melatih seluruh model dari bobot awal. Bukti eksperimen dan artefak lokal ada di [persiapan uji Qwen dasar](asr-base-local-trial.md).
 
-Model teks untuk menghasilkan ringkasan/notulen adalah alur yang berbeda. MVP saat ini mengirim transkrip ke OpenAI Notes API. Sebelum data kesehatan nyata digunakan, B1.5 harus menentukan apakah alur teks eksternal ini boleh dipakai, perlu diganti dengan model teks self-hosted, atau memerlukan konfigurasi/kontrak khusus. Self-hosting ASR saja tidak berarti seluruh data rapat tetap berada di infrastruktur YeziMimo.
+Model teks untuk menghasilkan ringkasan/notulen adalah alur yang berbeda. Pada runtime 2026-12-09, worker mengirim transkrip ke **Ollama lokal loopback** (bukan OpenAI Notes API). Kebijakan model teks untuk transkrip kesehatan dicatat di [discovery B1.5](b1.5-discovery.md): pengiriman transkrip kesehatan ke model teks eksternal pihak ketiga tetap `TERHALANG`, dan self-hosting ASR/Ollama lokal saja tidak otomatis memenuhi persyaratan privasi/keamanan (mis. penyimpanan Supabase, akses, audit, dan retensi tetap wajib ditinjau).
 
 ## Arsitektur target
 
@@ -77,4 +77,5 @@ Transkrip mentah tetap menjadi output ASR yang immutable. Koreksi dan konfirmasi
 - [Backlog B1.5–B1.12](backlog.md)
 - [Perluasan domain dan batas penggunaan](domain-expansion.md)
 - [Arsitektur aplikasi saat ini dan target](architecture.md)
-- [Panduan transkripsi OpenAI untuk perilaku MVP yang sedang berjalan](https://developers.openai.com/api/docs/guides/speech-to-text)
+- [Discovery B1.5: alur data, model teks, dan gerbang privasi](b1.5-discovery.md)
+- [Panduan transkripsi OpenAI (referensi historis implementasi MVP awal)](https://developers.openai.com/api/docs/guides/speech-to-text)

@@ -1,10 +1,10 @@
 # Plan: Domain kesehatan dan ASR mandiri (B1.5–B1.12)
 
-**Status Orca: antre.** Plan aktif saat ini adalah [penerimaan MVP B0.9](active-mvp-acceptance.md); penunjuk resmi ada di [README plan](README.md). Jangan dispatch tugas dalam plan ini sampai S01–S06 benar-benar diuji, hasil B0.9 dicatat, dan tidak ada kriteria `TERHALANG`.
+**Status Orca: antre untuk B1.6–B1.12.** Pemilik mengizinkan discovery dokumenter B1.5 saja melalui [plan aktif khusus](active-b1.5-discovery.md), meskipun B0.9 ditutup parsial. Penunjuk resmi ada di [README plan](README.md). Jangan dispatch task lain dalam plan gabungan ini; S02/S03 B0.9 tetap `TERHALANG` dan data kesehatan nyata tetap di luar scope.
 
 ## Overview
 
-Plan ini menjalankan backlog domain kesehatan setelah penerimaan MVP B0.9 dinilai dan dicatat di docs/manual-acceptance.md. Jika hasil B0.9 belum tersedia, berhenti sebelum memulai B1.5; jangan menganggap fitur domain siap hanya karena lint atau typecheck berhasil.
+Plan ini mengelompokkan roadmap domain kesehatan. Hanya B1.5 discovery dokumenter yang sedang aktif melalui plan khusus. B1.6–B1.12 tetap menunggu gerbang B0.9 dan keputusan/tinjauan B1.5; hasil B1.5 sendiri tidak berarti fitur domain siap.
 
 Ruang lingkupnya hanya kesehatan: rapat tim kesehatan dan konsultasi pasien–dokter sebagai alur terpisah. Tidak ada fitur hukum. Keputusan ASR adalah memakai model open-source yang di-host dan di-fine-tune sendiri, bukan melatih model dasar dari bobot acak. Model, lisensi, dataset, kebutuhan compute, dan cara serving tetap harus dibuktikan melalui B1.6.
 
@@ -24,6 +24,8 @@ Jangan masukkan audio, transkrip, identitas, atau dataset pasien ke Git, fixture
 Validasi kode tidak menggantikan persetujuan organisasi/profesional atau penerimaan pilot. Catat hasil yang belum bisa diverifikasi karena kredensial, compute, dataset, atau reviewer belum tersedia.
 
 ### Task 1: B1.5 — Discovery domain, alur data, dan gerbang privasi
+
+Pelaksanaan discovery ini dicatat pada [plan aktif B1.5](active-b1.5-discovery.md). Kriteria dan batas plan tersebut berlaku; checkbox di dokumen gabungan ini tidak menjadi bukti penyelesaian.
 
 - [ ] Catat alur rapat tim kesehatan dan konsultasi pasien–dokter secara terpisah: tujuan, pihak, peran, akses, atribusi, pemberitahuan/persetujuan, retensi, penghapusan, audit, penanganan insiden, vendor, lokasi/transfer data, dan kebutuhan organisasi.
 - [ ] Putuskan serta dokumentasikan apakah transkrip kesehatan boleh dikirim ke model teks eksternal; jika tidak disetujui, tetapkan jalur model teks privat atau biarkan profil kesehatan dinonaktifkan sampai jalur itu tersedia.

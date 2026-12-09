@@ -1,6 +1,6 @@
 # Panduan verifikasi penerimaan B0.9
 
-Panduan ini digunakan untuk menilai kriteria S01–S06 pada [PRD](prd.md#kriteria-sukses-mvp) setelah aplikasi terhubung ke Supabase dan OpenAI. Pemeriksaan lint, typecheck, atau tes otomatis bukan bukti bahwa integrasi dan kualitas hasil sudah lulus.
+Panduan ini digunakan untuk menilai kriteria S01–S06 pada [PRD](prd.md#kriteria-sukses-mvp) setelah aplikasi terhubung ke Supabase serta layanan lokal Qwen ASR dan Ollama (implementasi awal sempat memakai OpenAI API). Pemeriksaan lint, typecheck, atau tes otomatis bukan bukti bahwa integrasi dan kualitas hasil sudah lulus.
 
 ## Status verifikasi
 
@@ -9,7 +9,7 @@ Status saat ini: **DITUTUP (PARSIAL) — S01, S04, S05, S06 LULUS; S02 & S03 TER
 ## Persiapan
 
 1. Siapkan proyek Supabase khusus untuk penerimaan, terapkan seluruh migrasi sesuai [README](../README.md#menyiapkan-skema-supabase), dan buat dua akun pengguna uji.
-2. Isi variabel Supabase dan OpenAI sesuai `.env.example`. Jalankan web dengan `npm run dev` dan worker dengan `npm run worker` di terminal terpisah. Pastikan bucket `meeting-audio` private.
+2. Isi variabel Supabase, `QWEN_ASR_URL`/`QWEN_ASR_SERVICE_TOKEN`, dan `OLLAMA_URL`/`OLLAMA_NOTES_MODEL` sesuai `.env.example` (proyek tidak memakai `OPENAI_API_KEY`). Jalankan service lokal Qwen ASR dan Ollama, lalu jalankan web dengan `npm run dev` dan worker dengan `npm run worker` di terminal terpisah. Pastikan bucket `meeting-audio` private.
 3. Dapatkan persetujuan pemilik rekaman dan peserta sebelum merekam atau memproses percakapan. Jangan gunakan rekaman rapat yang tidak memiliki izin penggunaan.
 4. Siapkan tiga rekaman Bahasa Indonesia yang diizinkan: (a) percakapan bersih, (b) dua atau lebih pembicara, dan (c) audio kurang jernih. Catat durasi, ukuran, dan kondisi setiap file. Untuk pengukuran S02, rekaman bersih harus berdurasi 5–15 menit dan berukuran paling besar 25 MB.
 5. Buat transkrip acuan secara manual untuk tiap rekaman sebelum melihat hasil aplikasi. Simpan acuan dan audio di lokasi privat yang disetujui; jangan menyalinnya ke fixture, contoh, atau commit.

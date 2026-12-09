@@ -2,9 +2,9 @@
 
 YeziMimo adalah aplikasi web untuk mengubah rekaman percakapan menjadi transkrip dan draf catatan berbahasa Indonesia. MVP yang tersedia saat ini menangani rapat umum; produk direncanakan berkembang ke rapat tim kesehatan dan konsultasi pasien–dokter dengan kamus istilah medis serta review manusia. Percakapan berlangsung di luar aplikasi. Pengguna merekam dengan mikrofon browser atau mengunggah audio, lalu memeriksa dan mengedit hasilnya.
 
-**Status:** implementasi B0.0–B0.8 tersedia, termasuk edit/ekspor, retry, dan penghapusan audio. Penerimaan B0.9 (S01–S06) belum diverifikasi dengan layanan dan rekaman uji sungguhan. Ikuti [panduan verifikasi manual](docs/manual-acceptance.md); status ini tidak menyatakan target kualitas sudah tercapai.
+**Status (2026-12-09):** implementasi B0.0–B0.8 tersedia, termasuk edit/ekspor, retry, dan penghapusan audio. Penerimaan B0.9 ditutup **parsial** pada 2026-12-09 menggunakan jalur lokal tanpa OpenAI (`Qwen3-ASR-0.6B` loopback + `Ollama` lokal): S01, S04, S05, dan S06 `LULUS`, sedangkan S02 dan S03 tetap `TERHALANG` karena tiga rekaman Bahasa Indonesia berizin beserta transkrip acuan manual belum tersedia. Ikuti [panduan verifikasi manual](docs/manual-acceptance.md); status ini bukan penerimaan penuh dan tidak menyatakan target kualitas S02/S03 tercapai.
 
-**Roadmap domain:** profil rapat/konsultasi kesehatan serta ASR open-source yang di-host dan di-fine-tune sendiri belum diimplementasikan. MVP masih menggunakan OpenAI API untuk transkripsi dan pembuatan notulen. Roadmap mengganti API transkripsi untuk audio; pilihan model teks untuk ringkasan adalah keputusan data-flow terpisah sebelum memakai data sensitif.
+**Roadmap domain:** profil rapat/konsultasi kesehatan serta seleksi/migrasi ASR open-source produksi (B1.6–B1.12) belum diimplementasikan. Runtime MVP saat ini menggunakan service lokal loopback `Qwen3-ASR-0.6B` (transkripsi) dan `Ollama` (draf notulen) tanpa `OPENAI_API_KEY`; adapter OpenAI dari implementasi awal masih tersisa di repo tetapi tidak dipanggil oleh worker aktif ([ADR 0001](docs/adr/0001-no-openai-api-private-ai-paths.md)). Atas arahan pemilik pada 2026-12-09, discovery dokumenter **B1.5 saja** aktif ([hasil discovery B1.5](docs/b1.5-discovery.md)); penggunaan data kesehatan nyata tetap `NO-GO`.
 
 ## Dokumen proyek
 
@@ -18,6 +18,7 @@ YeziMimo adalah aplikasi web untuk mengubah rekaman percakapan menjadi transkrip
 | [Panduan koordinator Orca](docs/orca-orchestration.md) | Pembagian tugas, bukti hasil, dan prompt awal koordinator |
 | [Verifikasi manual](docs/manual-acceptance.md) | Prosedur penerimaan S01–S06 dan template pencatatan hasil |
 | [Perluasan domain](docs/domain-expansion.md) | Cakupan rapat kesehatan dan konsultasi pasien–dokter, istilah medis, serta gerbang privasi |
+| [Discovery B1.5](docs/b1.5-discovery.md) | Peta alur data rapat umum, rapat tim kesehatan, konsultasi, kebijakan model teks, dan gerbang go/no-go pilot |
 | [Roadmap ASR mandiri](docs/asr-roadmap.md) | Target model ASR open-source self-hosted, dataset, fine-tuning, evaluasi, dan infrastruktur |
 | [Persiapan uji Qwen dasar](docs/asr-base-local-trial.md) | Artefak SSD, hasil eksperimen, gerbang integrasi, dan paket tugas Orca |
 | [AGENTS.md](AGENTS.md) | Aturan kerja untuk coding agent |
@@ -27,7 +28,7 @@ YeziMimo adalah aplikasi web untuk mengubah rekaman percakapan menjadi transkrip
 - Next.js App Router, TypeScript, dan Tailwind CSS untuk web dan API.
 - Browser `getUserMedia()` dan `MediaRecorder` untuk merekam audio mikrofon.
 - Supabase Auth, PostgreSQL, dan private Storage untuk akun, data rapat, dan rekaman.
-- **MVP saat ini:** OpenAI File Transcription API untuk transkrip; model teks dengan Structured Outputs untuk draf notulen.
+- **MVP saat ini (lokal tanpa OpenAI):** service privat loopback `Qwen3-ASR-0.6B` untuk transkrip (uji lokal awal, bukan pilihan produksi B1.6); Ollama lokal loopback (default `llama3.2`, B0.9 diuji `qwen2.5:0.5b`) dengan JSON schema ketat untuk draf notulen. Adapter OpenAI lama tidak terhubung ke runtime aktif.
 - **Roadmap:** model ASR open-source yang di-host dan di-fine-tune sendiri; framework, model dasar, dan compute dipilih melalui benchmark sebelum implementasi.
 - Node.js worker terpisah untuk memproses antrean transkripsi dan pembuatan notulen.
 
@@ -39,7 +40,7 @@ Pilihan dan alasannya dijelaskan di [arsitektur](docs/architecture.md).
 
 ## Menjalankan pekerjaan di Orca
 
-Gunakan satu koordinator dan baca [penunjuk plan](docs/plans/README.md) sebelum memulai pekerjaan. Saat ini belum ada plan aktif; penerimaan B0.9 tetap `TERHALANG`, dan plan kesehatan belum boleh dijalankan sampai dependensinya ditinjau serta plan baru disetujui.
+Gunakan satu koordinator dan baca [penunjuk plan](docs/plans/README.md) sebelum memulai pekerjaan. Plan aktif saat ini hanya **B1.5 discovery dokumenter** ([active-b1.5-discovery.md](docs/plans/active-b1.5-discovery.md)); penerimaan B0.9 ditutup parsial (S02/S03 tetap `TERHALANG`), dan B1.6–B1.12 belum boleh dijalankan sampai dependensi serta gerbangnya ditinjau dan plan aktif diperbarui.
 
 Orca sudah mengenali repo YeziMimo pada host ini. Gunakan `orca status --json`, `orca repo list --json`, dan `orca worktree current --json` untuk memeriksa runtime serta checkout sebelum dispatch. Muat panduan sesuai versi CLI dengan `orca skills get orca-cli` dan `orca skills get orchestration`. Paket tugas ASR yang antre ada di [persiapan uji Qwen dasar](docs/asr-base-local-trial.md); jangan membuat pekerja B1.8 selama gerbang B0.9–B1.7 belum selesai.
 
@@ -53,7 +54,7 @@ Sebelum membuat worktree pekerja, siapkan commit dasar yang memuat dokumen dan a
 
 Simpan URL proyek, publishable key, service role/secret key, serta `QWEN_ASR_SERVICE_TOKEN` dalam `.env.local` yang diabaikan Git. `QWEN_ASR_URL` harus menunjuk ke `http://127.0.0.1:8765/transcribe`. `OPENAI_API_KEY` boleh kosong untuk B0.10. Isi token langsung di file lokal, jangan lewat chat, log, atau Git. Jalankan service sesuai [petunjuk service](services/qwen-asr/README.md), lalu `npm run dev` dan `npm run worker` pada proses terpisah. Model pada SSD dan runtime Python perlu tersedia di host yang menjalankan service. Status aplikasi dan model hanya boleh disebut bekerja setelah audio sintetis/berizin benar-benar diproses lewat aplikasi.
 
-Bagian berikut mendokumentasikan alur MVP lama yang memakai OpenAI; konfigurasi dan uji B0.10 di atas yang berlaku untuk percobaan sekarang.
+Bagian berikut mendokumentasikan alur runtime lokal saat ini (Supabase + Qwen ASR loopback + Ollama loopback, tanpa `OPENAI_API_KEY`). Implementasi awal MVP sempat memakai OpenAI API, tetapi adapter tersebut tidak lagi dipanggil oleh worker aktif.
 
 Persyaratan: Node.js 20.9 atau lebih baru dan npm untuk web. Worker memakai `--env-file-if-exists` dan memerlukan Node.js 20.19+ (atau versi 22.9+).
 
@@ -65,7 +66,7 @@ npm run dev
 
 `cp -n` membuat `.env.local` hanya bila belum ada; jika file itu sudah ada, edit file yang ada agar konfigurasi lokal tidak tertimpa.
 
-Buka `http://localhost:3000`. Halaman awal menunjukkan apakah variabel Supabase dan worker sudah diisi. Pemeriksaan ini hanya memeriksa keberadaan variabel, bukan menghubungi layanan. Buat akun uji melalui Authentication → Users di dashboard Supabase, lalu masuk melalui `/login`. Jika Supabase belum disiapkan, halaman masuk menampilkan variabel yang perlu diisi. File `.env.local` diabaikan Git. Kunci service role dan OpenAI hanya boleh digunakan di server/worker; autentikasi web hanya memakai publishable key.
+Buka `http://localhost:3000`. Halaman awal menunjukkan apakah variabel Supabase dan worker sudah diisi. Pemeriksaan ini hanya memeriksa keberadaan variabel, bukan menghubungi layanan. Buat akun uji melalui Authentication → Users di dashboard Supabase, lalu masuk melalui `/login`. Jika Supabase belum disiapkan, halaman masuk menampilkan variabel yang perlu diisi. File `.env.local` diabaikan Git. Kunci service role dan token service ASR hanya boleh digunakan di server/worker; autentikasi web hanya memakai publishable key.
 
 Salin semua variabel dari `.env.example` ke `.env.local`, lalu isi nilai yang diperlukan:
 
@@ -73,14 +74,15 @@ Salin semua variabel dari `.env.example` ke `.env.local`, lalu isi nilai yang di
 NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 SUPABASE_SERVICE_ROLE_KEY=<server-only-secret>
-OPENAI_API_KEY=<worker-only-secret>
-OPENAI_TRANSCRIPTION_MODEL=gpt-transcribe
-OPENAI_NOTES_MODEL=gpt-5.4-mini
+QWEN_ASR_URL=http://127.0.0.1:8765/transcribe
+QWEN_ASR_SERVICE_TOKEN=<worker-only-secret>
+OLLAMA_URL=http://127.0.0.1:11434/api/chat
+OLLAMA_NOTES_MODEL=llama3.2
 ```
 
-Ambil URL, publishable key, dan service role key dari halaman API proyek Supabase. Ganti contoh di atas dengan nilai proyekmu. Jangan bagikan atau beri awalan `NEXT_PUBLIC_` pada `SUPABASE_SERVICE_ROLE_KEY` maupun `OPENAI_API_KEY`.
+Ambil URL, publishable key, dan service role key dari halaman API proyek Supabase. Ganti contoh di atas dengan nilai proyekmu. Jangan bagikan atau beri awalan `NEXT_PUBLIC_` pada `SUPABASE_SERVICE_ROLE_KEY` maupun `QWEN_ASR_SERVICE_TOKEN`. Proyek tidak menggunakan `OPENAI_API_KEY`.
 
-`NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` dipakai web. `SUPABASE_SERVICE_ROLE_KEY` dipakai server untuk menyelesaikan unggahan dan worker untuk membaca Storage privat serta memproses job. `OPENAI_API_KEY` dipakai worker untuk transkripsi dan draf notulen. Dua variabel model bersifat opsional dan memiliki nilai bawaan seperti di `.env.example`. Simpan semua rahasia di `.env.local` atau secret manager deployment.
+`NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` dipakai web. `SUPABASE_SERVICE_ROLE_KEY` dipakai server untuk menyelesaikan unggahan dan worker untuk membaca Storage privat serta memproses job. `QWEN_ASR_URL` dan `QWEN_ASR_SERVICE_TOKEN` dipakai worker untuk transkripsi lokal; `OLLAMA_URL` dan `OLLAMA_NOTES_MODEL` dipakai worker untuk draf notulen lokal (keduanya dibatasi pada alamat loopback). Simpan semua rahasia di `.env.local` atau secret manager deployment.
 
 Sesi Auth disimpan dalam cookie melalui `@supabase/ssr`. Proxy Next.js menyegarkan sesi, sedangkan layout halaman rapat memverifikasi klaim pengguna di server sebelum menampilkan konten privat. Koneksi Supabase sungguhan memerlukan proyek dan kredensial pengembang.
 
@@ -111,7 +113,7 @@ Jalankan worker di terminal terpisah setelah mengisi `.env.local` (lokal) atau m
 npm run worker
 ```
 
-Worker memuat `.env.local` bila file itu tersedia, memeriksa antrean setiap lima detik, memperbarui lease aktif, dan memproses pembersihan audio yang sudah melewati masa tunggu 27 jam. Worker memproses transkripsi dengan OpenAI File Transcription API, lalu membuat draf melalui Responses API dan Structured Outputs setelah transkrip tersimpan. Setiap keputusan dan tindak lanjut harus menyertakan kutipan persis dari transkrip; pemilik/tenggat yang tidak disebut dibiarkan kosong. Draf ditandai untuk ditinjau manusia. Jalankan satu atau lebih proses worker berumur panjang pada lingkungan deployment dengan Node.js 20.19+ atau 22.9+; worker dapat dimulai ulang dan mengambil job antrean, lease yang sudah kedaluwarsa, atau tugas pembersihan yang tertunda. Saat menerima SIGINT/SIGTERM, worker mengantrekan kembali job aktif tanpa mengurangi batas tiga percobaan; jika proses mati paksa, lease kedaluwarsa dan percobaan tetap dihitung. Setiap tahap mencoba maksimal tiga kali; kegagalan draf mempertahankan transkrip dan menyediakan aksi untuk mengantrekan ulang ringkasan. `npm run worker` memerlukan `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `OPENAI_API_KEY`, dan migrasi terbaru. Integrasi belum diverifikasi tanpa kredensial layanan sungguhan.
+Worker memuat `.env.local` bila file itu tersedia, memeriksa antrean setiap lima detik, memperbarui lease aktif, dan memproses pembersihan audio yang sudah melewati masa tunggu 27 jam. Worker memproses transkripsi melalui service privat loopback Qwen ASR, lalu membuat draf melalui Ollama lokal loopback dengan skema JSON ketat setelah transkrip tersimpan. Setiap keputusan dan tindak lanjut harus menyertakan kutipan persis dari transkrip; pemilik/tenggat yang tidak disebut dibiarkan kosong. Draf ditandai untuk ditinjau manusia. Jalankan satu atau lebih proses worker berumur panjang pada lingkungan deployment dengan Node.js 20.19+ atau 22.9+; worker dapat dimulai ulang dan mengambil job antrean, lease yang sudah kedaluwarsa, atau tugas pembersihan yang tertunda. Saat menerima SIGINT/SIGTERM, worker mengantrekan kembali job aktif tanpa mengurangi batas tiga percobaan; jika proses mati paksa, lease kedaluwarsa dan percobaan tetap dihitung. Setiap tahap mencoba maksimal tiga kali; kegagalan draf mempertahankan transkrip dan menyediakan aksi untuk mengantrekan ulang ringkasan. `npm run worker` memerlukan `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `QWEN_ASR_SERVICE_TOKEN`, service lokal Qwen ASR dan Ollama yang aktif, serta migrasi terbaru.
 
 Perintah proyek:
 
@@ -125,7 +127,7 @@ Tes RPC PostgreSQL dijalankan bersama `npm test` bila `MEETING_TEST_DATABASE_URL
 
 Untuk menghitung WER S02 setelah transkrip acuan manual dan hasil ASR tersedia, jalankan `node scripts/wer.mjs <acuan.txt> <hasil-asr.txt>` pada berkas UTF-8 di lokasi privat. Alat ini melaporkan substitusi (S), penghapusan (D), penyisipan (I), jumlah kata acuan (N), dan WER. Jangan simpan kedua berkas itu di Git atau menyalin isinya ke log/laporan. Uji alat dengan `node --test tests/wer.test.mjs`; lulusnya uji sintetis tidak membuktikan S02.
 
-Validasi statis dapat berjalan tanpa kredensial layanan. Untuk menilai penerimaan aktual S01–S06, siapkan proyek Supabase, kredensial OpenAI, worker aktif, dan tiga rekaman yang penggunaannya disetujui. Prosedur dan lembar hasil ada di [panduan verifikasi manual](docs/manual-acceptance.md). Jangan anggap validasi statis sebagai bukti integrasi atau kualitas.
+Validasi statis dapat berjalan tanpa kredensial layanan. Untuk menilai penerimaan aktual S01–S06, siapkan proyek Supabase, service lokal Qwen ASR dan Ollama, worker aktif, dan tiga rekaman yang penggunaannya disetujui. Prosedur dan lembar hasil ada di [panduan verifikasi manual](docs/manual-acceptance.md). Jangan anggap validasi statis sebagai bukti integrasi atau kualitas.
 
 ## Alur pengguna MVP
 
@@ -139,4 +141,4 @@ Perekaman mikrofon membutuhkan izin pengguna dan konteks aman (`localhost` atau 
 
 ## Definisi selesai
 
-MVP baru dapat dinyatakan lolos setelah kriteria pada [PRD](docs/prd.md#kriteria-sukses-mvp) dinilai dan hasil S01–S06 dicatat berdasarkan pengujian nyata. Saat ini B0.9 belum diverifikasi; jangan menyatakan S01–S06 lulus tanpa bukti.
+MVP baru dapat dinyatakan lolos penuh setelah seluruh kriteria pada [PRD](docs/prd.md#kriteria-sukses-mvp) dinilai dan hasil S01–S06 dicatat berdasarkan pengujian nyata. Pada 2026-12-09, B0.9 ditutup parsial (S01/S04/S05/S06 `LULUS`, S02/S03 tetap `TERHALANG`); jangan menyatakan S02/S03 lulus tanpa bukti rekaman berizin dan acuan manual.

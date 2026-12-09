@@ -45,4 +45,4 @@ Koordinator Orca bertanggung jawab atas urutan, bukti, dan keputusan. Pekerja da
 
 ## Gerbang ke plan berikutnya
 
-Plan B1.5–B1.12 boleh diaktifkan hanya setelah seluruh S01–S06 benar-benar diuji dan hasil B0.9 dicatat tanpa status `TERHALANG`. Bila ada hasil `GAGAL`, koordinator mencatat rencana penyelesaiannya; jangan membuka pemrosesan data kesehatan nyata atau mengklaim MVP lulus. Persetujuan domain dan pilot tetap mengikuti gerbang B1.5 serta B1.12.
+Plan B1.5–B1.12 tidak boleh diaktifkan seluruhnya berdasarkan penerimaan parsial. Atas arahan pemilik pada 2026-12-09, discovery dokumenter **B1.5 saja** dapat berjalan melalui [plan aktif khusus](active-b1.5-discovery.md), sementara S02 dan S03 tetap `TERHALANG`. Pengecualian terbatas ini tidak menutup gerbang B0.9, tidak mengizinkan data kesehatan nyata, dan tidak mengaktifkan B1.6–B1.12. Sebelum task berikutnya dibuka, koordinator harus memperbarui penunjuk plan setelah meninjau status S01–S06 dan bukti/keputusan B1.5 yang diwajibkan; setiap `GAGAL` atau `TERHALANG` harus tetap dicatat apa adanya.

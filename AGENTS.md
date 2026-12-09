@@ -19,7 +19,7 @@
 
 ## Roadmap ASR dan data domain
 
-- Kode MVP saat ini memakai OpenAI File Transcription API. Target DX adalah model ASR open-source yang di-host dan di-fine-tune sendiri; jangan menyatakan target sudah berjalan sebelum migrasi kode, deployment, dan acceptance selesai.
+- Implementasi awal MVP sempat memakai OpenAI File Transcription API (file adapter masih ada di repo tetapi tidak terhubung); sejak 2026-12-09 runtime lokal MVP memakai service privat loopback `Qwen3-ASR-0.6B` dan `Ollama` tanpa `OPENAI_API_KEY` ([ADR 0001](docs/adr/0001-no-openai-api-private-ai-paths.md)). Target DX tetap model ASR open-source yang diseleksi, di-host, dan di-fine-tune sendiri (B1.6–B1.8); jangan menyatakan target produksi sudah berjalan sebelum seleksi model, migrasi kode, deployment, dan acceptance selesai.
 - Saat mengimplementasikan B1.8 dan seterusnya, jangan mengirim audio ke API speech-to-text pihak ketiga, dan jangan menambahkan fallback diam-diam ke provider tersebut. Jika service internal gagal, job gagal dengan pesan aman dan dapat dicoba lagi.
 - Model teks ringkasan terpisah dari ASR. Ikuti keputusan B1.5 sebelum mengirim transkrip kesehatan ke model eksternal.
 - Jangan menggunakan data nyata pasien atau audio konsultasi pada fixture, contoh, log, atau commit. Gunakan data sintetis, terde-identifikasi, atau data berizin sesuai gate backlog.
@@ -28,7 +28,7 @@
 ## Implementasi
 
 - Gunakan Next.js App Router, TypeScript, Tailwind CSS, Supabase, dan Node worker sesuai `docs/architecture.md`.
-- Pertahankan kunci OpenAI dan Supabase service role hanya di server/worker. Jangan kirim ke browser atau log.
+- Pertahankan kunci layanan server/worker (`SUPABASE_SERVICE_ROLE_KEY`, `QWEN_ASR_SERVICE_TOKEN`, dan kredensial layanan privat lain; proyek tidak menggunakan `OPENAI_API_KEY`) hanya di server/worker. Jangan kirim ke browser atau log.
 - Bucket audio harus private. Setiap operasi baca/tulis/hapus harus memeriksa kepemilikan rapat; aktifkan RLS untuk tabel dan Storage.
 - Validasi tipe, ukuran (maksimum 25 MB), dan format audio di client dan server. Penolakan server adalah otoritas akhir.
 - Proses AI di worker dengan job yang dapat diulang tanpa menggandakan hasil. Simpan status dan pesan kesalahan yang aman untuk pengguna.
@@ -40,3 +40,17 @@
 - Pastikan implementasi sesuai acceptance criteria ID backlog terkait.
 - Perbarui README atau dokumen desain ketika perintah, variabel lingkungan, skema, atau alur berubah.
 - Laporkan keterbatasan yang belum terselesaikan secara spesifik; jangan mengklaim integrasi berfungsi jika belum dicoba dengan layanan sungguhan.
+
+## Agent skills
+
+### Issue tracker
+
+Engineering tickets use GitHub Issues in `Hinsane5/YeziMimo` via `gh`. The active plan and Orca workflow remain authoritative for work scope and coordination. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Uses the default five canonical triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+YeziMimo uses a multi-context domain layout (`meetings` and `consultations`). Read `GLOSSARY-MAP.md` to find context glossaries and `docs/adr/` for cross-context decisions. See `docs/agents/domain.md`.
