@@ -76,6 +76,30 @@ test("mergeChunkTranscriptions orders chunks, joins text, and offsets speaker se
     { speaker: "Pembicara 2", text: "Bagian kedua rapat.", start_sec: 296.5, end_sec: 299.25 },
   ]);
 
+  const overlapped = mergeChunkTranscriptions([
+    {
+      index: 0,
+      startSeconds: 0,
+      text: "Awal.",
+      speakerSegments: [
+        { speaker: "Pembicara 1", text: "Awal.", start_sec: 0, end_sec: 298 },
+      ],
+    },
+    {
+      index: 1,
+      startSeconds: 295,
+      text: "Lanjut.",
+      speakerSegments: [
+        { speaker: "Pembicara 1", text: "Duplikat overlap.", start_sec: 0.5, end_sec: 2.5 },
+        { speaker: "Pembicara 2", text: "Lanjut.", start_sec: 2, end_sec: 10 },
+      ],
+    },
+  ]);
+  assert.deepEqual(overlapped.speakerSegments, [
+    { speaker: "Pembicara 1", text: "Awal.", start_sec: 0, end_sec: 298 },
+    { speaker: "Pembicara 2", text: "Lanjut.", start_sec: 298, end_sec: 305 },
+  ]);
+
   const noSegments = mergeChunkTranscriptions([
     { index: 0, startSeconds: 0, text: "Satu.", speakerSegments: null },
     { index: 1, startSeconds: 10, text: "Dua.", speakerSegments: null },

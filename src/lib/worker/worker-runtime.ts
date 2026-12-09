@@ -149,15 +149,18 @@ export function createWorkerDependencies(
       }
       if (signal.aborted) throw new Error("lease_lost");
 
-      const audioBuffer = await audio.arrayBuffer();
-      if (audio.size <= CHUNK_THRESHOLD_BYTES) {
-        const result: QwenTranscriptionResult = await requestQwenTranscription({
+      const transcribeBuffer = (mimeType: string, buffer: ArrayBuffer): Promise<QwenTranscriptionResult> =>
+        requestQwenTranscription({
           url: qwenAsrUrl,
           serviceToken: qwenAsrServiceToken,
-          mimeType: job.audioMime,
-          audio: audioBuffer,
+          mimeType,
+          audio: buffer,
           signal,
         }, fetcher);
+
+      const audioBuffer = await audio.arrayBuffer();
+      if (audio.size <= CHUNK_THRESHOLD_BYTES) {
+        const result = await transcribeBuffer(job.audioMime, audioBuffer);
         return { text: result.text, speakerSegments: result.segments };
       }
 
@@ -171,13 +174,7 @@ export function createWorkerDependencies(
       const pieces: ChunkTranscriptionPiece[] = [];
       for (const chunk of chunks) {
         if (signal.aborted) throw new Error("lease_lost");
-        const result: QwenTranscriptionResult = await requestQwenTranscription({
-          url: qwenAsrUrl,
-          serviceToken: qwenAsrServiceToken,
-          mimeType: chunk.mimeType,
-          audio: chunk.audio,
-          signal,
-        }, fetcher);
+        const result = await transcribeBuffer(chunk.mimeType, chunk.audio);
         pieces.push({
           index: chunk.index,
           startSeconds: chunk.startSeconds,

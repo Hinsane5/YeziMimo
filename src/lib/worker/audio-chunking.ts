@@ -100,6 +100,7 @@ export function mergeChunkTranscriptions(
   const texts: string[] = [];
   const mergedSegments: SpeakerSegment[] = [];
   let hasAnySegments = false;
+  let lastEndSec = 0;
 
   for (const piece of ordered) {
     const trimmed = piece.text.trim();
@@ -108,12 +109,18 @@ export function mergeChunkTranscriptions(
     if (piece.speakerSegments && piece.speakerSegments.length > 0) {
       hasAnySegments = true;
       for (const segment of piece.speakerSegments) {
+        const startSec = roundSeconds(segment.start_sec + piece.startSeconds);
+        const endSec = roundSeconds(segment.end_sec + piece.startSeconds);
+        if (piece.index > 0 && endSec <= lastEndSec) {
+          continue;
+        }
         mergedSegments.push({
           speaker: segment.speaker,
           text: segment.text,
-          start_sec: roundSeconds(segment.start_sec + piece.startSeconds),
-          end_sec: roundSeconds(segment.end_sec + piece.startSeconds),
+          start_sec: piece.index > 0 && startSec < lastEndSec ? lastEndSec : startSec,
+          end_sec: endSec,
         });
+        if (endSec > lastEndSec) lastEndSec = endSec;
       }
     }
   }
@@ -158,20 +165,52 @@ export async function splitAudioWithFfmpeg(input: SplitAudioInput): Promise<Audi
     const inputPath = join(tempDir, `input.${ext}`);
     await writeFile(inputPath, Buffer.from(input.audio));
 
-    const durationOutput = await runCommand(
-      "ffprobe",
-      [
-        "-v",
-        "error",
-        "-show_entries",
-        "format=duration",
-        "-of",
-        "default=noprint_wrappers=1:nokey=1",
-        inputPath,
-      ],
-      input.signal,
+    let sourcePath = inputPath;
+    let totalDuration = Number.parseFloat(
+      (
+        await runCommand(
+          "ffprobe",
+          [
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+            sourcePath,
+          ],
+          input.signal,
+        )
+      ).trim(),
     );
-    const totalDuration = Number.parseFloat(durationOutput.trim());
+
+    if (!Number.isFinite(totalDuration) || totalDuration <= 0) {
+      const normalizedPath = join(tempDir, "normalized.wav");
+      await runCommand(
+        "ffmpeg",
+        ["-v", "error", "-y", "-i", inputPath, "-ac", "1", "-ar", "16000", "-f", "wav", normalizedPath],
+        input.signal,
+      );
+      sourcePath = normalizedPath;
+      totalDuration = Number.parseFloat(
+        (
+          await runCommand(
+            "ffprobe",
+            [
+              "-v",
+              "error",
+              "-show_entries",
+              "format=duration",
+              "-of",
+              "default=noprint_wrappers=1:nokey=1",
+              sourcePath,
+            ],
+            input.signal,
+          )
+        ).trim(),
+      );
+    }
+
     const windows = computeChunkWindows(
       totalDuration,
       input.chunkDurationSeconds ?? DEFAULT_CHUNK_DURATION_SECONDS,
@@ -193,7 +232,7 @@ export async function splitAudioWithFfmpeg(input: SplitAudioInput): Promise<Audi
           "-t",
           String(window.durationSeconds),
           "-i",
-          inputPath,
+          sourcePath,
           "-ac",
           "1",
           "-ar",
