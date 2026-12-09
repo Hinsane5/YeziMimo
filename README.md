@@ -20,6 +20,7 @@ YeziMimo adalah aplikasi web untuk mengubah rekaman percakapan menjadi transkrip
 | [Perluasan domain](docs/domain-expansion.md) | Cakupan rapat kesehatan dan konsultasi pasien–dokter, istilah medis, serta gerbang privasi |
 | [Discovery B1.5](docs/b1.5-discovery.md) | Peta alur data rapat umum, rapat tim kesehatan, konsultasi, kebijakan model teks, dan gerbang go/no-go pilot |
 | [Roadmap ASR mandiri](docs/asr-roadmap.md) | Target model ASR open-source self-hosted, dataset, fine-tuning, evaluasi, dan infrastruktur |
+| [Seleksi ASR B1.6](docs/b1.6-asr-selection.md) | Perbandingan kandidat & lisensi, ambang pra-registrasi, arsitektur serving/rollback, dan status `TERHALANG` benchmark head-to-head |
 | [Persiapan uji Qwen dasar](docs/asr-base-local-trial.md) | Artefak SSD, hasil eksperimen, gerbang integrasi, dan paket tugas Orca |
 | [AGENTS.md](AGENTS.md) | Aturan kerja untuk coding agent |
 
