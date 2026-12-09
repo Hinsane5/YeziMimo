@@ -54,7 +54,7 @@ Sebelum membuat worktree pekerja, siapkan commit dasar yang memuat dokumen dan a
 
 Simpan URL proyek, publishable key, service role/secret key, serta `QWEN_ASR_SERVICE_TOKEN` dalam `.env.local` yang diabaikan Git. `QWEN_ASR_URL` harus menunjuk ke `http://127.0.0.1:8765/transcribe`. Proyek tidak menggunakan `OPENAI_API_KEY`. Isi token langsung di file lokal, jangan lewat chat, log, atau Git. Jalankan service sesuai [petunjuk service](services/qwen-asr/README.md), lalu `npm run dev` dan `npm run worker` pada proses terpisah. Model pada SSD dan runtime Python perlu tersedia di host yang menjalankan service. Status aplikasi dan model hanya boleh disebut bekerja setelah audio sintetis/berizin benar-benar diproses lewat aplikasi.
 
-Bagian berikut mendokumentasikan alur runtime lokal saat ini (Supabase + Qwen ASR loopback + Ollama loopback, tanpa `OPENAI_API_KEY`). Implementasi awal MVP sempat memakai OpenAI API, tetapi adapter tersebut tidak lagi dipanggil oleh worker aktif.
+Bagian berikut mendokumentasikan alur runtime lokal saat ini (Supabase + Qwen ASR loopback + Ollama loopback, tanpa `OPENAI_API_KEY`). Implementasi awal MVP sempat memakai OpenAI API, dan adapter lama tersebut telah dihapus dari repositori.
 
 Persyaratan: Node.js 20.9 atau lebih baru dan npm untuk web. Worker memakai `--env-file-if-exists` dan memerlukan Node.js 20.19+ (atau versi 22.9+).
 
