@@ -20,7 +20,7 @@ Urutan B0 adalah MVP. Nomor menunjukkan urutan dan dependensi, bukan status. Kri
 
 ## Setelah MVP: ASR mandiri dan domain kesehatan
 
-Pekerjaan DX belum diimplementasikan dan tidak mengubah status B0.0–B0.9. Gerbang B0.9 tetap belum terpenuhi untuk roadmap domain. Uji terbatas B0.10 memakai model dasar lokal tanpa memilih model produksi, fine-tuning, atau mengaktifkan B1.5–B1.8.
+Pekerjaan DX belum diimplementasikan dan tidak mengubah status B0.0–B0.9. Gerbang B0.9 tetap belum terpenuhi penuh untuk roadmap domain. Uji terbatas B0.10 (2026-10-14) memakai model dasar lokal tanpa memilih model produksi, fine-tuning, atau mengaktifkan B1.5–B1.8.
 
 Catatan eksperimen 2026-10-14: pengguna memilih model dasar Qwen3-ASR-0.6B untuk uji lokal awal karena checkpoint fine-tuned memburuk pada MEDISCO/test. [Persiapan model](asr-base-local-trial.md) mendukung B0.10, bukan penerimaan B1.6/B1.8.
 

@@ -27,7 +27,7 @@ Petakan alur data secara terpisah untuk (1) rapat umum MVP, (2) rapat tim keseha
 
 - Hasil discovery utama: [docs/b1.5-discovery.md](../b1.5-discovery.md).
 - Spec dan tiket eksekusi: [GitHub issue #1](https://github.com/Hinsane5/YeziMimo/issues/1) (`ready-for-agent`, `documentation`).
-- Sumber backlog: [B1.5](../backlog.md#after-mvp-asr-mandiri-dan-domain-kesehatan).
+- Sumber backlog: [B1.5](../backlog.md#setelah-mvp-asr-mandiri-dan-domain-kesehatan).
 - Konteks domain: [perluasan domain](../domain-expansion.md), [roadmap ASR](../asr-roadmap.md), dan [peta glossary](../../GLOSSARY-MAP.md).
 - Plan gabungan B1.5–B1.12 tetap antre di [04-healthcare-and-self-hosted-asr.md](04-healthcare-and-self-hosted-asr.md); hanya Task 1 yang terkait dengan discovery ini dan tidak boleh dipakai untuk mengaktifkan task berikutnya.
 
