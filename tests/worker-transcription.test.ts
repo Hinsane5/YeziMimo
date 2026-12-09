@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   DEFAULT_OLLAMA_NOTES_MODEL,
@@ -198,6 +198,8 @@ test("worker entrypoint uses Qwen ASR and Ollama summary with no OpenAI dependen
   assert.match(source, /createWorkerDependencies\(supabase, qwenAsrUrl, qwenAsrServiceToken\)/);
   assert.match(source, /createSummaryWorkerDependencies\(supabase, ollamaUrl, ollamaNotesModel\)/);
   assert.doesNotMatch(source, /OPENAI_API_KEY|api\.openai\.com/);
+  assert.equal(existsSync("src/lib/worker/openai-transcription.ts"), false);
+  assert.equal(existsSync("src/lib/worker/openai-summary.ts"), false);
 });
 
 function fakeSupabase(row: Record<string, unknown>) {

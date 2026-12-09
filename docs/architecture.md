@@ -22,7 +22,7 @@ flowchart LR
     K --> D
 ```
 
-Diagram di atas menggambarkan jalur runtime aktif per 2026-12-09 (rapat umum, lokal tanpa OpenAI). Adapter OpenAI lama (`src/lib/worker/openai-transcription.ts`, `src/lib/worker/openai-summary.ts`) masih ada di repositori sebagai riwayat implementasi awal tetapi tidak dipanggil oleh `scripts/worker.ts` maupun `src/lib/worker/worker-runtime.ts`. Target roadmap mengganti setup uji lokal ini dengan layanan ASR privat teruji (B1.6–B1.8); model teks pembuat notulen adalah alur terpisah yang kebijakannya dicatat pada [discovery B1.5](b1.5-discovery.md) dan [ADR 0001](adr/0001-no-openai-api-private-ai-paths.md).
+Diagram di atas menggambarkan jalur runtime aktif per 2026-12-09 (rapat umum, lokal tanpa OpenAI). Adapter OpenAI lama (`openai-transcription.ts`, `openai-summary.ts`) telah dihapus dari repositori sesuai [ADR 0001](adr/0001-no-openai-api-private-ai-paths.md). Target roadmap mengganti setup uji lokal ini dengan layanan ASR privat teruji (B1.6–B1.8); model teks pembuat notulen adalah alur terpisah yang kebijakannya dicatat pada [discovery B1.5](b1.5-discovery.md) dan [ADR 0001](adr/0001-no-openai-api-private-ai-paths.md).
 
 ## Arsitektur target ASR mandiri
 
@@ -87,9 +87,9 @@ sequenceDiagram
 | Tampilan | Tailwind CSS | UI responsif dengan setup sederhana. |
 | Perekaman | `getUserMedia()` + `MediaRecorder` | API browser untuk mikrofon; perlu izin dan HTTPS/localhost. |
 | Akun/data/file | Supabase Auth + PostgreSQL + private Storage | Satu layanan untuk akun, data, dan audio; RLS membatasi akses per pemilik. |
-| Transkripsi MVP saat ini (lokal) | Service privat loopback `Qwen3-ASR-0.6B` (`QWEN_ASR_URL`) | Runtime aktif sejak 2026-12-09 tanpa `OPENAI_API_KEY`; batas unggahan 25 MB tetap berlaku. Adapter OpenAI lama (`gpt-transcribe`) tidak lagi terhubung. Bukan pilihan final B1.6. |
+| Transkripsi MVP saat ini (lokal) | Service privat loopback `Qwen3-ASR-0.6B` (`QWEN_ASR_URL`) | Runtime aktif sejak 2026-12-09 tanpa `OPENAI_API_KEY`; batas unggahan 25 MB tetap berlaku. Adapter OpenAI lama (`gpt-transcribe`) telah dihapus. Bukan pilihan final B1.6. |
 | Transkripsi target | Layanan ASR privat dengan model open-source yang di-host sendiri dan diadaptasi bila terbukti bermanfaat | Menghindari pengiriman audio ke API speech-to-text pihak ketiga; Qwen3-ASR-0.6B dasar adalah kandidat uji awal, sedangkan pilihan final, lisensi, dataset, serving, dan compute harus lulus B1.6–B1.8. |
-| Notulen | Ollama lokal loopback (`/api/chat`, default `llama3.2`; B0.9 diuji `qwen2.5:0.5b`) dengan JSON schema ketat | Menghasilkan struktur JSON yang konsisten untuk ringkasan, keputusan, dan tindak lanjut tanpa `OPENAI_API_KEY`; adapter OpenAI lama (`gpt-5.4-mini`) tidak terhubung. |
+| Notulen | Ollama lokal loopback (`/api/chat`, default `llama3.2`; B0.9 diuji `qwen2.5:0.5b`) dengan JSON schema ketat | Menghasilkan struktur JSON yang konsisten untuk ringkasan, keputusan, dan tindak lanjut tanpa `OPENAI_API_KEY`; adapter OpenAI lama (`gpt-5.4-mini`) telah dihapus. |
 | Unggah audio | Supabase signed upload URL; TUS (`tus-js-client`) untuk file >6 MB | File besar dapat dilanjutkan dan tidak melewati server Next.js; otorisasi object tetap diperiksa Storage. |
 | Pekerjaan lama | Node.js worker + tabel jobs di PostgreSQL | Pemrosesan AI tidak menahan request web; status dan percobaan ulang tersimpan. |
 

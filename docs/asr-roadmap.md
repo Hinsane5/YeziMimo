@@ -2,7 +2,7 @@
 
 ## Status dan keputusan
 
-Implementasi awal MVP sempat menggunakan OpenAI File Transcription API (file adapter masih tersisa di repo tetapi tidak terhubung ke worker aktif). Sejak 2026-12-09, runtime lokal MVP menggunakan service privat loopback `Qwen3-ASR-0.6B` tanpa `OPENAI_API_KEY` ([ADR 0001](adr/0001-no-openai-api-private-ai-paths.md)). Roadmap produksi (B1.6–B1.8) tetap menargetkan layanan Automatic Speech Recognition (ASR) yang dioperasikan YeziMimo berbasis model open-source terpilih yang di-host dan di-fine-tune sendiri; audio tidak akan dikirim ke API speech-to-text pihak ketiga pada arsitektur target.
+Implementasi awal MVP sempat menggunakan OpenAI File Transcription API (file adapter lama telah dihapus dari repo). Sejak 2026-12-09, runtime lokal MVP menggunakan service privat loopback `Qwen3-ASR-0.6B` tanpa `OPENAI_API_KEY` ([ADR 0001](adr/0001-no-openai-api-private-ai-paths.md)). Roadmap produksi (B1.6–B1.8) tetap menargetkan layanan Automatic Speech Recognition (ASR) yang dioperasikan YeziMimo berbasis model open-source terpilih yang di-host dan di-fine-tune sendiri; audio tidak akan dikirim ke API speech-to-text pihak ketiga pada arsitektur target.
 
 Pengguna memilih `Qwen/Qwen3-ASR-0.6B` **model dasar** untuk uji lokal awal setelah checkpoint fine-tuned menurunkan hasil pada uji MEDISCO. Ini belum menyelesaikan pemilihan formal B1.6: lisensi, pembanding model, teknik adaptasi istilah, kebutuhan GPU, dan bentuk serving masih perlu dibuktikan sesuai acceptance criteria. Rencana ini tidak mengasumsikan kita melatih seluruh model dari bobot awal. Bukti eksperimen dan artefak lokal ada di [persiapan uji Qwen dasar](asr-base-local-trial.md).
 

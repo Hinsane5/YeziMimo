@@ -115,7 +115,7 @@ Kriteria ini berlaku setelah B0.9 dan sebelum pilot kesehatan, baik rapat profes
 ## Asumsi dan ketergantungan
 
 - Pengembang menyediakan proyek Supabase serta runtime lokal untuk service Qwen ASR loopback dan Ollama loopback; penggunaan layanan cloud (seperti Supabase) dapat menimbulkan biaya.
-- Implementasi awal MVP sempat memakai OpenAI API, tetapi sejak 2026-12-09 runtime aktif memakai service lokal loopback `Qwen3-ASR-0.6B` dan `Ollama` tanpa `OPENAI_API_KEY` ([ADR 0001](adr/0001-no-openai-api-private-ai-paths.md)); adapter OpenAI lama di repo tidak terhubung. Seleksi model ASR produksi dan migrasi penuh DX02 (B1.6–B1.8) tetap merupakan roadmap.
+- Implementasi awal MVP sempat memakai OpenAI API, tetapi sejak 2026-12-09 runtime aktif memakai service lokal loopback `Qwen3-ASR-0.6B` dan `Ollama` tanpa `OPENAI_API_KEY` ([ADR 0001](adr/0001-no-openai-api-private-ai-paths.md)); adapter OpenAI lama telah dihapus dari repo. Seleksi model ASR produksi dan migrasi penuh DX02 (B1.6–B1.8) tetap merupakan roadmap.
 - Rekaman rapat yang panjang mungkin melewati batas 25 MB API transkripsi. MVP menolak file yang melewati batas; kompresi/pemecahan audio adalah pengembangan berikutnya.
 - Browser meminta izin mikrofon. Kualitas suara dan format rekaman dapat berbeda antar browser.
 - Pengguna memiliki izin untuk merekam dan memproses percakapan peserta.

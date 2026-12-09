@@ -4,7 +4,7 @@ YeziMimo adalah aplikasi web untuk mengubah rekaman percakapan menjadi transkrip
 
 **Status (2026-12-09):** implementasi B0.0–B0.8 tersedia, termasuk edit/ekspor, retry, dan penghapusan audio. Penerimaan B0.9 ditutup **parsial** pada 2026-12-09 menggunakan jalur lokal tanpa OpenAI (`Qwen3-ASR-0.6B` loopback + `Ollama` lokal): S01, S04, S05, dan S06 `LULUS`, sedangkan S02 dan S03 tetap `TERHALANG` karena tiga rekaman Bahasa Indonesia berizin beserta transkrip acuan manual belum tersedia. Ikuti [panduan verifikasi manual](docs/manual-acceptance.md); status ini bukan penerimaan penuh dan tidak menyatakan target kualitas S02/S03 tercapai.
 
-**Roadmap domain:** profil rapat/konsultasi kesehatan serta implementasi/migrasi ASR produksi (B1.7–B1.12) belum diimplementasikan. Runtime MVP saat ini menggunakan service lokal loopback `Qwen3-ASR-0.6B` (transkripsi) dan `Ollama` (draf notulen) tanpa `OPENAI_API_KEY`; adapter OpenAI dari implementasi awal masih tersisa di repo tetapi tidak dipanggil oleh worker aktif ([ADR 0001](docs/adr/0001-no-openai-api-private-ai-paths.md)). Discovery dokumenter B1.5 telah selesai ([hasil discovery B1.5](docs/b1.5-discovery.md)), dan atas arahan pemilik pada 2026-12-09 plan aktif saat ini adalah **B1.6 saja** ([active-b1.6-asr-selection.md](docs/plans/active-b1.6-asr-selection.md)); penggunaan data kesehatan nyata tetap `NO-GO`.
+**Roadmap domain:** profil rapat/konsultasi kesehatan serta implementasi/migrasi ASR produksi (B1.7–B1.12) belum diimplementasikan. Runtime MVP saat ini menggunakan service lokal loopback `Qwen3-ASR-0.6B` (transkripsi) dan `Ollama` (draf notulen) tanpa `OPENAI_API_KEY`; adapter OpenAI dari implementasi awal telah dihapus dari repo ([ADR 0001](docs/adr/0001-no-openai-api-private-ai-paths.md)). Discovery dokumenter B1.5 telah selesai ([hasil discovery B1.5](docs/b1.5-discovery.md)), dan atas arahan pemilik pada 2026-12-09 plan aktif saat ini adalah **B1.6 saja** ([active-b1.6-asr-selection.md](docs/plans/active-b1.6-asr-selection.md)); penggunaan data kesehatan nyata tetap `NO-GO`.
 
 ## Dokumen proyek
 
@@ -28,7 +28,7 @@ YeziMimo adalah aplikasi web untuk mengubah rekaman percakapan menjadi transkrip
 - Next.js App Router, TypeScript, dan Tailwind CSS untuk web dan API.
 - Browser `getUserMedia()` dan `MediaRecorder` untuk merekam audio mikrofon.
 - Supabase Auth, PostgreSQL, dan private Storage untuk akun, data rapat, dan rekaman.
-- **MVP saat ini (lokal tanpa OpenAI):** service privat loopback `Qwen3-ASR-0.6B` untuk transkrip (uji lokal awal, bukan pilihan produksi B1.6); Ollama lokal loopback (default `llama3.2`, B0.9 diuji `qwen2.5:0.5b`) dengan JSON schema ketat untuk draf notulen. Adapter OpenAI lama tidak terhubung ke runtime aktif.
+- **MVP saat ini (lokal tanpa OpenAI):** service privat loopback `Qwen3-ASR-0.6B` untuk transkrip (uji lokal awal, bukan pilihan produksi B1.6); Ollama lokal loopback (default `llama3.2`, B0.9 diuji `qwen2.5:0.5b`) dengan JSON schema ketat untuk draf notulen. Adapter OpenAI lama telah dihapus dari repositori.
 - **Roadmap:** model ASR open-source yang di-host dan di-fine-tune sendiri; framework, model dasar, dan compute dipilih melalui benchmark sebelum implementasi.
 - Node.js worker terpisah untuk memproses antrean transkripsi dan pembuatan notulen.
 

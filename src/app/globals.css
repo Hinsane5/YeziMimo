@@ -56,7 +56,7 @@ h1 { max-width: 600px; margin: 0; color: #183e38; font-family: Georgia, "Times N
 .service-list { border-top: 1px solid #edf0eb; }
 .service-row { display: flex; align-items: center; justify-content: space-between; min-height: 39px; border-bottom: 1px solid #edf0eb; color: #49675d; font-size: 11px; }
 .service-name,.service-state { display: flex; align-items: center; gap: 8px; }.service-state { color: #83948c; font-size: 10px; }
-.service-symbol { display: inline-flex; width: 19px; height: 19px; align-items: center; justify-content: center; border-radius: 6px; font-size: 11px; font-weight: 700; }.supabase-symbol { background: #eaf5e9; color: #3a936d; }.openai-symbol { background: #edf0f1; color: #627a71; font-size: 12px; }
+.service-symbol { display: inline-flex; width: 19px; height: 19px; align-items: center; justify-content: center; border-radius: 6px; font-size: 11px; font-weight: 700; }.supabase-symbol { background: #eaf5e9; color: #3a936d; }
 .status-mark { display: inline-flex; width: 13px; height: 13px; align-items: center; justify-content: center; border-radius: 50%; font-size: 9px; font-weight: 700; }.status-mark-ready { background: #e7f4e9; color: #3f966e; }.status-mark-pending { background: #fbf0de; color: #bd8b41; font-size: 14px; line-height: 1; }
 .setup-hint { display: flex; gap: 8px; align-items: flex-start; margin-top: 13px; padding: 10px 11px; border-radius: 7px; background: #faf7ee; color: #927a51; }
 .setup-hint-ready { background: #f1f7f2; color: #5d8070; }

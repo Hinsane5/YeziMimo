@@ -19,7 +19,7 @@
 
 ## Roadmap ASR dan data domain
 
-- Implementasi awal MVP sempat memakai OpenAI File Transcription API (file adapter masih ada di repo tetapi tidak terhubung); sejak 2026-12-09 runtime lokal MVP memakai service privat loopback `Qwen3-ASR-0.6B` dan `Ollama` tanpa `OPENAI_API_KEY` ([ADR 0001](docs/adr/0001-no-openai-api-private-ai-paths.md)). Target DX tetap model ASR open-source yang diseleksi, di-host, dan di-fine-tune sendiri (B1.6–B1.8); jangan menyatakan target produksi sudah berjalan sebelum seleksi model, migrasi kode, deployment, dan acceptance selesai.
+- Implementasi awal MVP sempat memakai OpenAI File Transcription API (file adapter lama telah dihapus dari repo); sejak 2026-12-09 runtime lokal MVP memakai service privat loopback `Qwen3-ASR-0.6B` dan `Ollama` tanpa `OPENAI_API_KEY` ([ADR 0001](docs/adr/0001-no-openai-api-private-ai-paths.md)). Target DX tetap model ASR open-source yang diseleksi, di-host, dan di-fine-tune sendiri (B1.6–B1.8); jangan menyatakan target produksi sudah berjalan sebelum seleksi model, migrasi kode, deployment, dan acceptance selesai.
 - Saat mengimplementasikan B1.8 dan seterusnya, jangan mengirim audio ke API speech-to-text pihak ketiga, dan jangan menambahkan fallback diam-diam ke provider tersebut. Jika service internal gagal, job gagal dengan pesan aman dan dapat dicoba lagi.
 - Model teks ringkasan terpisah dari ASR. Ikuti keputusan B1.5 sebelum mengirim transkrip kesehatan ke model eksternal.
 - Jangan menggunakan data nyata pasien atau audio konsultasi pada fixture, contoh, log, atau commit. Gunakan data sintetis, terde-identifikasi, atau data berizin sesuai gate backlog.
