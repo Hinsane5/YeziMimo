@@ -12,6 +12,7 @@ const meetingEditsMigration = readFileSync("supabase/migrations/20261009170000_m
 const retryTranscriptionMigration = readFileSync("supabase/migrations/20261009180000_retry_transcription.sql", "utf8");
 const deferredAudioCleanupMigration = readFileSync("supabase/migrations/20261009190000_deferred_audio_cleanup.sql", "utf8");
 const qwenTranscriptionOnlyMigration = readFileSync("supabase/migrations/20261014120000_qwen_transcription_only.sql", "utf8");
+const largeAudioMigration = readFileSync("supabase/migrations/20261209120000_large_audio_100mb.sql", "utf8");
 
 function getPolicySql(name: string) {
   const start = migration.indexOf(`create policy "${name}"`);
@@ -181,4 +182,13 @@ test("meeting deletion schedules a private delayed cleanup and deletes the owner
   assert.match(deferredAudioCleanupMigration, /delete from public\.meetings[\s\S]*insert into public\.pending_audio_deletions/i);
   assert.match(deferredAudioCleanupMigration, /revoke all on function public\.delete_meeting_and_schedule_audio_cleanup\(uuid\) from public, anon/i);
   assert.match(deferredAudioCleanupMigration, /grant execute on function public\.delete_meeting_and_schedule_audio_cleanup\(uuid\) to authenticated/i);
+});
+
+test("B1.1 migration raises audio size limit to 100 MB across table, bucket, and finalize RPC", () => {
+  assert.match(largeAudioMigration, /drop constraint if exists meetings_audio_size_check/i);
+  assert.match(largeAudioMigration, /check \(audio_size is null or audio_size between 0 and 104857600\)/i);
+  assert.match(largeAudioMigration, /update storage\.buckets\s+set file_size_limit = 104857600\s+where id = 'meeting-audio'/i);
+  assert.match(largeAudioMigration, /p_audio_size is null or p_audio_size <= 0 or p_audio_size > 104857600/i);
+  assert.match(largeAudioMigration, /revoke all on function public\.finalize_meeting_audio[\s\S]*from public, anon, authenticated/i);
+  assert.match(largeAudioMigration, /grant execute on function public\.finalize_meeting_audio[\s\S]*to service_role/i);
 });

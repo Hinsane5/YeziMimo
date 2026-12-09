@@ -1,4 +1,12 @@
 import { isMissingStorageObjectError } from "../audio/storage-errors";
+import { CHUNK_THRESHOLD_BYTES, MAX_AUDIO_FILE_SIZE } from "../audio/validation";
+import {
+  mergeChunkTranscriptions,
+  splitAudioWithFfmpeg,
+  type AudioChunk,
+  type ChunkTranscriptionPiece,
+  type SplitAudioInput,
+} from "./audio-chunking";
 import { processNextPendingAudioDeletion, type PendingAudioDeletion } from "./audio-cleanup";
 import { requestOllamaMeetingNotes } from "./ollama-summary";
 import { requestQwenTranscription, type QwenTranscriptionResult } from "./qwen-transcription";
@@ -10,9 +18,11 @@ import type {
 } from "./transcription";
 
 export const AUDIO_BUCKET = "meeting-audio";
-export const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
+export const MAX_AUDIO_BYTES = MAX_AUDIO_FILE_SIZE;
 export const LEASE_SECONDS = 180;
 export const MAX_ATTEMPTS = 3;
+
+export type AudioSplitter = (input: SplitAudioInput) => Promise<AudioChunk[]>;
 
 const ALLOWED_AUDIO_MIME_TYPES = new Set([
   "audio/mpeg",
@@ -104,6 +114,7 @@ export function createWorkerDependencies(
   qwenAsrServiceToken: string,
   fetcher: typeof fetch = fetch,
   workerLog: NonNullable<WorkerDependencies["log"]> = log,
+  audioSplitter: AudioSplitter = splitAudioWithFfmpeg,
 ): WorkerDependencies {
   return {
     async claimJob() {
@@ -138,14 +149,44 @@ export function createWorkerDependencies(
       }
       if (signal.aborted) throw new Error("lease_lost");
 
-      const result: QwenTranscriptionResult = await requestQwenTranscription({
-        url: qwenAsrUrl,
-        serviceToken: qwenAsrServiceToken,
+      const audioBuffer = await audio.arrayBuffer();
+      if (audio.size <= CHUNK_THRESHOLD_BYTES) {
+        const result: QwenTranscriptionResult = await requestQwenTranscription({
+          url: qwenAsrUrl,
+          serviceToken: qwenAsrServiceToken,
+          mimeType: job.audioMime,
+          audio: audioBuffer,
+          signal,
+        }, fetcher);
+        return { text: result.text, speakerSegments: result.segments };
+      }
+
+      const chunks = await audioSplitter({
+        audio: audioBuffer,
         mimeType: job.audioMime,
-        audio: await audio.arrayBuffer(),
         signal,
-      }, fetcher);
-      return { text: result.text, speakerSegments: result.segments };
+      });
+      if (chunks.length === 0) throw new Error("empty_audio_chunks");
+
+      const pieces: ChunkTranscriptionPiece[] = [];
+      for (const chunk of chunks) {
+        if (signal.aborted) throw new Error("lease_lost");
+        const result: QwenTranscriptionResult = await requestQwenTranscription({
+          url: qwenAsrUrl,
+          serviceToken: qwenAsrServiceToken,
+          mimeType: chunk.mimeType,
+          audio: chunk.audio,
+          signal,
+        }, fetcher);
+        pieces.push({
+          index: chunk.index,
+          startSeconds: chunk.startSeconds,
+          text: result.text,
+          speakerSegments: result.segments,
+        });
+      }
+
+      return mergeChunkTranscriptions(pieces);
     },
     async completeJob(job, transcript, speakerSegments) {
       const { data, error } = await supabase.rpc("complete_transcription_job", {

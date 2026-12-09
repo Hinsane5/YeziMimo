@@ -1,4 +1,5 @@
-export const MAX_AUDIO_FILE_SIZE = 25 * 1024 * 1024;
+export const MAX_AUDIO_FILE_SIZE = 100 * 1024 * 1024;
+export const CHUNK_THRESHOLD_BYTES = 25 * 1024 * 1024;
 
 export const RECORDER_MIME_CANDIDATES = [
   "audio/webm;codecs=opus",
@@ -79,7 +80,7 @@ export function validateAudioFile(file: AudioFileMetadata): AudioFileValidation 
   }
 
   if (file.size > MAX_AUDIO_FILE_SIZE) {
-    return { ok: false, message: "Ukuran audio melebihi batas 25 MB." };
+    return { ok: false, message: "Ukuran audio melebihi batas 100 MB." };
   }
 
   const extension = file.name.split(".").pop()?.toLowerCase() ?? "";

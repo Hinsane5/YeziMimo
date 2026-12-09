@@ -29,7 +29,7 @@ Catatan eksperimen 2026-10-14: pengguna memilih model dasar Qwen3-ASR-0.6B untuk
 | ID | Pekerjaan | Hasil yang dapat diperiksa | Dependensi | Plan |
 | --- | --- | --- | --- | --- |
 | B1.0 | Label pembicara otomatis | Label dan segmen pembicara dapat ditinjau pada contoh multi pembicara | MVP stabil | [Aktif: B1.0](plans/active-b1.0-speaker-labels.md) · [Issue #8](https://github.com/Hinsane5/YeziMimo/issues/8) |
-| B1.1 | Audio >25 MB melalui kompresi/pemecahan | Durasi lebih panjang diproses tanpa kehilangan urutan/konteks | Kebutuhan durasi panjang terbukti | TBD |
+| B1.1 | Audio >25 MB melalui kompresi/pemecahan | Durasi lebih panjang (hingga 100 MB) diproses tanpa kehilangan urutan/konteks | Kebutuhan durasi panjang terbukti | [Aktif: B1.1](plans/active-b1.1-large-audio.md) · [Issue #9](https://github.com/Hinsane5/YeziMimo/issues/9) |
 | B1.2 | Pencarian rapat dan ekspor PDF/DOCX | Arsip dapat dicari dan format ekspor tambahan tervalidasi | MVP stabil | TBD |
 | B1.3 | Transkripsi langsung | Kebutuhan realtime tervalidasi dan arsitektur realtime disetujui | Discovery tersendiri | TBD |
 | B1.4 | Rapat di dalam aplikasi | Produk panggilan suara/video memiliki keputusan scope tersendiri | Discovery tersendiri | TBD |

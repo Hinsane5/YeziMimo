@@ -68,7 +68,7 @@ export function createAudioUploadHandlers(dependencies: AudioUploadDependencies)
       const type = typeof metadata.type === "string" ? metadata.type : "";
       const size = typeof metadata.size === "number" ? metadata.size : Number.NaN;
       const validated = validateAudioUploadMetadata({ name, type, size });
-      if (!validated) return jsonError("Format atau ukuran audio tidak valid. Gunakan MP3, M4A, WAV, atau WebM hingga 25 MB.", 400);
+      if (!validated) return jsonError("Format atau ukuran audio tidak valid. Gunakan MP3, M4A, WAV, atau WebM hingga 100 MB.", 400);
       if (!dependencies.hasServiceRoleConfig()) return jsonError("Supabase server belum dikonfigurasi untuk menyelesaikan unggahan.", 503);
 
       try {
@@ -153,7 +153,7 @@ export function createAudioCompletionHandler(dependencies: AudioCompletionDepend
       if (file.size <= 0 || file.size > MAX_AUDIO_FILE_SIZE) {
         const { error: removeError } = await dependencies.removeObject(path);
         if (removeError) return jsonError("File unggahan tidak valid dan belum dapat dibersihkan. Coba lagi.", 503);
-        return jsonError("Ukuran audio tidak valid. Batas maksimum 25 MB.", 400);
+        return jsonError("Ukuran audio tidak valid. Batas maksimum 100 MB.", 400);
       }
 
       const content = new Uint8Array(await file.arrayBuffer());

@@ -87,7 +87,7 @@ sequenceDiagram
 | Tampilan | Tailwind CSS | UI responsif dengan setup sederhana. |
 | Perekaman | `getUserMedia()` + `MediaRecorder` | API browser untuk mikrofon; perlu izin dan HTTPS/localhost. |
 | Akun/data/file | Supabase Auth + PostgreSQL + private Storage | Satu layanan untuk akun, data, dan audio; RLS membatasi akses per pemilik. |
-| Transkripsi MVP saat ini (lokal) | Service privat loopback `Qwen3-ASR-0.6B` (`QWEN_ASR_URL`) | Runtime aktif sejak 2026-12-09 tanpa `OPENAI_API_KEY`; batas unggahan 25 MB tetap berlaku. Adapter OpenAI lama (`gpt-transcribe`) telah dihapus. Bukan pilihan final B1.6. |
+| Transkripsi MVP saat ini (lokal) | Service privat loopback `Qwen3-ASR-0.6B` (`QWEN_ASR_URL`) | Runtime aktif sejak 2026-12-09 tanpa `OPENAI_API_KEY`; batas unggahan 100 MB (file >25 MB dipecah otomatis oleh worker via `ffmpeg` menjadi segmen berurutan dengan overlap). Adapter OpenAI lama (`gpt-transcribe`) telah dihapus. Bukan pilihan final B1.6. |
 | Transkripsi target | Layanan ASR privat dengan model open-source yang di-host sendiri dan diadaptasi bila terbukti bermanfaat | Menghindari pengiriman audio ke API speech-to-text pihak ketiga; Qwen3-ASR-0.6B dasar adalah kandidat uji awal, sedangkan pilihan final, lisensi, dataset, serving, dan compute harus lulus B1.6–B1.8. |
 | Notulen | Ollama lokal loopback (`/api/chat`, default `llama3.2`; B0.9 diuji `qwen2.5:0.5b`) dengan JSON schema ketat | Menghasilkan struktur JSON yang konsisten untuk ringkasan, keputusan, dan tindak lanjut tanpa `OPENAI_API_KEY`; adapter OpenAI lama (`gpt-5.4-mini`) telah dihapus. |
 | Unggah audio | Supabase signed upload URL; TUS (`tus-js-client`) untuk file >6 MB | File besar dapat dilanjutkan dan tidak melewati server Next.js; otorisasi object tetap diperiksa Storage. |
@@ -142,8 +142,8 @@ Migrasi `supabase/migrations/20261009140000_structured_meeting_notes.sql` membua
 
 ## Batas dan kegagalan
 
-- Maksimum audio MVP 25 MB. Format yang diterima: MP3, M4A, WAV, WebM; server memeriksa tipe MIME, signature, serta struktur trek audio container MP4/WebM. Browser hanya merekam format yang didukung perangkatnya.
-- File yang lebih besar ditolak dengan penjelasan. Tidak ada pemecahan otomatis di MVP.
+- Maksimum audio 100 MB (migrasi `supabase/migrations/20261209120000_large_audio_100mb.sql`). Format yang diterima: MP3, M4A, WAV, WebM; server memeriksa tipe MIME, signature, serta struktur trek audio container MP4/WebM. Browser hanya merekam format yang didukung perangkatnya.
+- File >25 MB diunggah via TUS dan dipecah otomatis oleh Node worker menggunakan `ffmpeg` menjadi segmen mono 16 kHz WAV berurutan (5 menit, overlap 5 detik) sebelum dikirim ke Qwen ASR lalu digabungkan kembali bersama offset `speaker_segments`. File >100 MB ditolak dengan penjelasan.
 - Worker memakai klaim job atomik, lease, batas tiga percobaan, dan idempotensi agar restart tidak menggandakan atau menimpa transkrip.
 - Jika transkripsi gagal, status `failed` dan audio tetap tersedia untuk percobaan ulang. Pesan dan log tidak memuat isi respons provider atau data rapat.
 - Jika pembuatan draf gagal, transkrip tetap tersedia, `notes_json` tidak ditimpa, dan pemilik dapat mencoba kembali tahap ringkasan tanpa mengunggah audio atau membuat rapat lain.

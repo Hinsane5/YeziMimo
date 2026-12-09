@@ -26,7 +26,7 @@ Dokumen ini menjelaskan perilaku MVP. ID F mengacu ke [PRD](prd.md); ID B mengac
 - Pengguna dapat mendengarkan rekaman sebelum mengunggahnya.
 - Alternatifnya, pengguna memilih file MP3, M4A, WAV, atau WebM. Dukungan format rekaman browser dipilih memakai `MediaRecorder.isTypeSupported()`.
 - Rekaman atau file dikirim langsung ke private Storage dengan unggahan yang dapat dilanjutkan untuk file besar. Setelah unggahan berhasil, aplikasi membuat job pemrosesan.
-- File dibatasi 25 MB agar sesuai batas API transkripsi yang dipilih. Validasi dilakukan di client dan server.
+- File dibatasi 100 MB (B1.1). File >25 MB diunggah melalui TUS dan dipecah otomatis oleh worker via `ffmpeg` agar tetap diproses tanpa kehilangan urutan atau konteks. Validasi dilakukan di client dan server.
 
 ## F04 — Status pemrosesan
 

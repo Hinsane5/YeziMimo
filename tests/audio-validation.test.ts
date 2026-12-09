@@ -106,9 +106,13 @@ test("audio validation rejects unsupported, mismatched, empty, and oversized fil
   assert.equal(empty.ok, false);
   if (!empty.ok) assert.match(empty.message, /kosong/);
 
+  const largeValid = validateAudioFile({ name: "rapat-panjang.mp3", type: "audio/mpeg", size: 30 * 1024 * 1024 });
+  assert.deepEqual(largeValid, { ok: true, extension: "mp3" });
+
+  assert.equal(MAX_AUDIO_FILE_SIZE, 100 * 1024 * 1024);
   const oversized = validateAudioFile({ name: "rapat.webm", type: "audio/webm", size: MAX_AUDIO_FILE_SIZE + 1 });
   assert.equal(oversized.ok, false);
-  if (!oversized.ok) assert.match(oversized.message, /25 MB/);
+  if (!oversized.ok) assert.match(oversized.message, /100 MB/);
 });
 
 test("audio helpers provide safe recorder extensions, duration, and permission messages", () => {

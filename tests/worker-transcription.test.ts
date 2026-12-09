@@ -202,7 +202,7 @@ test("worker entrypoint uses Qwen ASR and Ollama summary with no OpenAI dependen
   assert.equal(existsSync("src/lib/worker/openai-summary.ts"), false);
 });
 
-function fakeSupabase(row: Record<string, unknown>) {
+function fakeSupabase(row: Record<string, unknown>, downloadedBlob?: Blob) {
   const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
   const storageCalls: Array<{ bucket: string; path: string }> = [];
   const client = {
@@ -222,7 +222,7 @@ function fakeSupabase(row: Record<string, unknown>) {
         return {
           async download(path: string) {
             storageCalls.push({ bucket, path });
-            return { data: new Blob([new Uint8Array([1, 2, 3])], { type: "audio/mpeg" }), error: null };
+            return { data: downloadedBlob ?? new Blob([new Uint8Array([1, 2, 3])], { type: "audio/mpeg" }), error: null };
           },
           async remove() { return { error: null }; },
         };
@@ -315,7 +315,7 @@ test("Qwen transport failure uses the retry RPC without exposing response detail
   assert.doesNotMatch(JSON.stringify(events), /private Qwen diagnostic|service-secret/);
 });
 
-test("worker rejects audio above 25 MB and records a safe retry state", async () => {
+test("worker rejects audio above 100 MB and records a safe retry state", async () => {
   const { client, rpcCalls, storageCalls } = fakeSupabase({ ...claimedRow, audio_size: MAX_AUDIO_BYTES + 1 });
   const worker = createWorkerDependencies(client, DEFAULT_QWEN_ASR_URL, "qwen-service-secret", async () => {
     throw new Error("network request must not run");
@@ -324,6 +324,55 @@ test("worker rejects audio above 25 MB and records a safe retry state", async ()
   await processNextTranscriptionJob(worker, { heartbeatIntervalMs: 0 });
   assert.deepEqual(storageCalls, []);
   assert.deepEqual(rpcCalls.map(({ name }) => name), ["claim_transcription_job", "fail_transcription_job"]);
+});
+
+test("worker chunks audio above 25 MB sequentially and merges transcripts with speaker offsets", async () => {
+  const largeSize = 26 * 1024 * 1024;
+  const fakeLargeBlob = {
+    size: largeSize,
+    async arrayBuffer() {
+      return new ArrayBuffer(16);
+    },
+  } as unknown as Blob;
+  const { client, rpcCalls } = fakeSupabase({ ...claimedRow, audio_size: largeSize }, fakeLargeBlob);
+
+  let chunkCallCount = 0;
+  const worker = createWorkerDependencies(
+    client,
+    DEFAULT_QWEN_ASR_URL,
+    "qwen-service-secret",
+    async (_input, init) => {
+      chunkCallCount += 1;
+      assert.equal(new Headers(init?.headers).get("content-type"), "audio/wav");
+      if (chunkCallCount === 1) {
+        return new Response(JSON.stringify({
+          text: "Segmen pertama rapat.",
+          model: "Qwen/Qwen3-ASR-0.6B",
+          segments: [{ speaker: "Pembicara 1", text: "Segmen pertama rapat.", start_sec: 0, end_sec: 4 }],
+        }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      return new Response(JSON.stringify({
+        text: "Segmen kedua rapat.",
+        model: "Qwen/Qwen3-ASR-0.6B",
+        segments: [{ speaker: "Pembicara 2", text: "Segmen kedua rapat.", start_sec: 2, end_sec: 5 }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+    () => {},
+    async () => [
+      { index: 0, startSeconds: 0, durationSeconds: 300, mimeType: "audio/wav", audio: new ArrayBuffer(8) },
+      { index: 1, startSeconds: 295, durationSeconds: 120, mimeType: "audio/wav", audio: new ArrayBuffer(8) },
+    ],
+  );
+
+  await processNextTranscriptionJob(worker, { heartbeatIntervalMs: 0 });
+  assert.equal(chunkCallCount, 2);
+  const completeCall = rpcCalls.find(({ name }) => name === "complete_transcription_job");
+  assert.ok(completeCall);
+  assert.equal(completeCall.args.p_raw_transcript, "Segmen pertama rapat.\nSegmen kedua rapat.");
+  assert.deepEqual(completeCall.args.p_raw_speaker_segments, [
+    { speaker: "Pembicara 1", text: "Segmen pertama rapat.", start_sec: 0, end_sec: 4 },
+    { speaker: "Pembicara 2", text: "Segmen kedua rapat.", start_sec: 297, end_sec: 300 },
+  ]);
 });
 
 test("Ollama summary enforces loopback URL, structured JSON, and verbatim evidence", async () => {

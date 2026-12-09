@@ -195,7 +195,7 @@ export function AudioCapturePanel({ meetingId }: { meetingId: string }) {
         recordedSize += event.data.size;
         if (recordedSize > MAX_AUDIO_FILE_SIZE) {
           exceededLimitRef.current = true;
-          setErrorMessage("Rekaman melewati batas 25 MB dan dihentikan. Mulai rekaman yang lebih singkat atau pilih file yang lebih kecil.");
+          setErrorMessage("Rekaman melewati batas 100 MB dan dihentikan. Mulai rekaman yang lebih singkat atau pilih file yang lebih kecil.");
           if (recorder.state === "recording") recorder.stop();
           return;
         }
@@ -406,7 +406,7 @@ export function AudioCapturePanel({ meetingId }: { meetingId: string }) {
           aria-describedby="audio-file-help"
         />
       </div>
-      <p id="audio-file-help" className="audio-file-help">Format MP3, M4A, WAV, atau WebM · maksimum 25 MB. Mikrofon memerlukan izin browser dan HTTPS atau localhost.</p>
+      <p id="audio-file-help" className="audio-file-help">Format MP3, M4A, WAV, atau WebM · maksimum 100 MB (file &gt;25 MB dipecah otomatis di worker). Mikrofon memerlukan izin browser dan HTTPS atau localhost.</p>
 
       {errorMessage ? <p className="audio-feedback audio-feedback-error" role="alert">{errorMessage}</p> : null}
       {noticeMessage ? <p className="audio-feedback audio-feedback-notice" role="status">{noticeMessage}</p> : null}
