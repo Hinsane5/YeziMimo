@@ -1,8 +1,8 @@
 # Persiapan uji lokal Qwen3-ASR-0.6B
 
-**Amandemen 2026-10-14:** pemilik membuka [B0.10 uji transkripsi saja](plans/active-qwen-transcription-trial.md) melalui aplikasi tanpa OpenAI. Paragraf berstatus/gerbang di bawah adalah catatan keputusan sebelumnya dan tidak mengizinkan B1.5–B1.8; B0.9 tetap `TERHALANG`. Kriteria uji baru ada di [T01–T06](qwen-transcription-acceptance.md).
+**Amandemen 2026-12-09:** [B0.10 uji transkripsi saja](plans/completed/04-qwen-transcription-trial.md) ditutup setelah T01–T05 LULUS; T06 tetap `TERHALANG` sesuai arahan pemilik. Ini uji aplikasi tanpa OpenAI, bukan penerimaan B0.9 atau aktivasi B1.5–B1.8. Hasil ada di [T01–T06](qwen-transcription-acceptance.md).
 
-**Status 2026-10-14: persiapan; belum terhubung ke aplikasi.** Pengguna memilih model dasar `Qwen/Qwen3-ASR-0.6B` untuk uji awal. Ini keputusan model **eksperimen lokal**, belum menyelesaikan seleksi B1.6, implementasi B1.8, atau penerimaan aplikasi. [Plan aktif](plans/README.md) tetap B0.9.
+**Catatan historis 2026-10-14:** saat catatan ini dibuat, model `Qwen/Qwen3-ASR-0.6B` baru disiapkan untuk uji awal. Uji aplikasi terbatasnya kemudian selesai pada 2026-12-09; hasilnya ada di [plan B0.10](plans/completed/04-qwen-transcription-trial.md). Ini bukan keputusan seleksi model B1.6 atau implementasi B1.8.
 
 ## Alasan memakai model dasar pada uji awal
 

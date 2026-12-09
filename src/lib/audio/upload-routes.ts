@@ -151,14 +151,16 @@ export function createAudioCompletionHandler(dependencies: AudioCompletionDepend
       }
       if (!file) return jsonError("File unggahan belum dapat diperiksa. Coba lagi.", 503);
       if (file.size <= 0 || file.size > MAX_AUDIO_FILE_SIZE) {
-        await dependencies.removeObject(path);
+        const { error: removeError } = await dependencies.removeObject(path);
+        if (removeError) return jsonError("File unggahan tidak valid dan belum dapat dibersihkan. Coba lagi.", 503);
         return jsonError("Ukuran audio tidak valid. Batas maksimum 25 MB.", 400);
       }
 
       const content = new Uint8Array(await file.arrayBuffer());
       const contentType = detectAudioContentType(content);
       if (!contentType || file.type.split(";")[0]?.trim().toLowerCase() !== contentType) {
-        await dependencies.removeObject(path);
+        const { error: removeError } = await dependencies.removeObject(path);
+        if (removeError) return jsonError("File unggahan tidak valid dan belum dapat dibersihkan. Coba lagi.", 503);
         return jsonError("Isi file tidak cocok dengan format audio yang didukung.", 400);
       }
 

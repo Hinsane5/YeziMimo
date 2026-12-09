@@ -324,8 +324,15 @@ export function AudioCapturePanel({ meetingId }: { meetingId: string }) {
           }
         }
       } else {
-        setNeedsFinalize(true);
-        setNoticeMessage("Audio sudah diunggah. Selesaikan penyimpanan agar pemrosesan dapat dimulai.");
+        const status = (error as AudioUploadRequestError & { status?: number }).status;
+        if (status === 400) {
+          setNeedsFinalize(false);
+          clearPreview();
+          setNoticeMessage("File ditolak dan tidak disimpan. Pilih file audio lain yang didukung.");
+        } else {
+          setNeedsFinalize(true);
+          setNoticeMessage("Audio sudah diunggah. Selesaikan penyimpanan agar pemrosesan dapat dimulai.");
+        }
       }
       setErrorMessage(getAudioUploadFailureMessage(error));
     } finally {

@@ -1,6 +1,6 @@
 # Arsitektur dan tech stack
 
-**Amandemen uji B0.10 (2026-10-14):** [plan aktif](plans/active-qwen-transcription-trial.md) menguji transkripsi saja dengan model Qwen dasar pada host lokal. Node worker tetap mengambil audio dari Storage private dan memegang lease/RPC, lalu mengirim audio hanya ke service privat loopback dengan autentikasi antarlayanan. Transkrip mentah disimpan tanpa mengantrekan notulen; `edited_transcript` tetap terpisah. Tidak ada panggilan OpenAI atau fallback pada mode ini. Uraian OpenAI/notulen di bawah mendokumentasikan MVP lama, yang gerbang B0.9-nya masih terhalang; implementasi B0.10 belum boleh dianggap bekerja sebelum pengujian nyata.
+**Amandemen uji B0.10 (2026-12-09):** [plan selesai](plans/completed/04-qwen-transcription-trial.md) mencatat uji transkripsi saja dengan model Qwen dasar pada host lokal. Node worker mengambil audio dari Storage private dan memegang lease/RPC, lalu mengirim audio hanya ke service privat loopback dengan autentikasi antarlayanan. Transkrip mentah disimpan tanpa mengantrekan notulen; `edited_transcript` tetap terpisah. Pada uji ini tidak ada panggilan OpenAI atau fallback. T01–T05 lulus melalui uji aplikasi; T06 tetap terhalang, dan B0.9 masih terbuka. Uji ini tidak membuktikan kesiapan produksi.
 
 ## Keputusan inti
 

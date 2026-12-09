@@ -177,6 +177,19 @@ test("completion leaves missing uploads unqueued and removes video disguised as 
   assert.deepEqual(video.calls, ["auth", `meeting:${ownerId}:${meetingId}`, `download:${audioPath}`, `remove:${audioPath}`]);
 });
 
+test("completion keeps invalid uploads retryable when private cleanup fails", async () => {
+  const invalid = completionDependencies({
+    async downloadObject() {
+      return { file: new Blob([new Uint8Array([0x00, 0x01, 0x02])], { type: "audio/wav" }), missing: false, error: false };
+    },
+    async removeObject() { return { error: true }; },
+  });
+  const response = await createAudioCompletionHandler(invalid.value)(new Request("http://localhost", { method: "POST" }), routeContext);
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /belum dapat dibersihkan/);
+  assert.deepEqual(invalid.calls, ["auth", `meeting:${ownerId}:${meetingId}`, `download:${audioPath}`, `remove:${audioPath}`]);
+});
+
 test("completion requires an authenticated owner before reading Storage", async () => {
   const unauthenticated = completionDependencies({ async getVerifiedUser() { return null; } });
   const unauthenticatedResponse = await createAudioCompletionHandler(unauthenticated.value)(new Request("http://localhost", { method: "POST" }), routeContext);

@@ -11,11 +11,15 @@ cd services/qwen-asr
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
-export QWEN_ASR_SERVICE_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
-python service.py
 ```
 
-The service exits safely if the token or local model files are unavailable. It has no host override: the listener is always bound to IPv4 loopback. Keep the token private and configure the calling worker with the same value.
+From the repository root, start the service with the **same** `QWEN_ASR_SERVICE_TOKEN` stored privately in `.env.local` for the worker. Do not generate a second token or print it:
+
+```sh
+node --env-file=.env.local -e 'const { spawn } = require("node:child_process"); const child = spawn("services/qwen-asr/.venv/bin/python", ["services/qwen-asr/service.py"], { env: process.env, stdio: "inherit" }); child.on("exit", code => process.exit(code ?? 1));'
+```
+
+The service exits safely if the token or local model files are unavailable. It has no host override: the listener is always bound to IPv4 loopback. Keep the token private.
 
 ## HTTP contract
 
@@ -35,6 +39,8 @@ The raw request is limited to 25 MiB. The service checks the container signature
 ```
 
 Errors return a short JSON `error` message. Authentication, unsupported MIME/body, size, timeout, and model failures use HTTP status codes 401, 415, 413, 504, and 500 respectively. No error includes exception details, model paths, audio bytes, or transcript text.
+
+For each inference attempt, the service writes one JSON log record with the fixed event name, outcome (`succeeded`, `failed`, or `timeout`), model ID, and elapsed milliseconds. It never logs the request, audio, transcript, token, or model exception.
 
 ## Tests
 

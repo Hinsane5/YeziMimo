@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import http.client
+import io
 import json
 import tempfile
 import threading
 import time
 import unittest
+from contextlib import redirect_stdout
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
@@ -94,11 +96,21 @@ class ServiceTests(unittest.TestCase):
         return status, payload
 
     def test_binds_only_to_loopback_and_success_returns_contract(self) -> None:
-        status, payload = self.post(valid_wav())
+        log_output = io.StringIO()
+        with redirect_stdout(log_output):
+            status, payload = self.post(valid_wav())
 
         self.assertEqual(self.server.server_address[0], "127.0.0.1")
         self.assertEqual(status, 200)
         self.assertEqual(payload, {"text": self.model.text, "model": MODEL_ID})
+        log_record = json.loads(log_output.getvalue())
+        self.assertEqual(log_record["event"], "qwen_inference")
+        self.assertEqual(log_record["outcome"], "succeeded")
+        self.assertEqual(log_record["model"], MODEL_ID)
+        self.assertIsInstance(log_record["duration_ms"], int)
+        self.assertNotIn(self.model.text, log_output.getvalue())
+        self.assertNotIn("synthetic", log_output.getvalue())
+        self.assertNotIn(TOKEN, log_output.getvalue())
         self.assertEqual(self.model.calls, 1)
         self.assertEqual(self.model.audio_paths[0].suffix, ".wav")
         self.assertFalse(self.model.audio_paths[0].exists())
@@ -165,11 +177,19 @@ class ServiceTests(unittest.TestCase):
     def test_model_failure_is_safe_and_temp_file_is_removed(self) -> None:
         self.model.error = RuntimeError("private model detail and transcript")
 
-        status, payload = self.post(valid_wav())
+        log_output = io.StringIO()
+        with redirect_stdout(log_output):
+            status, payload = self.post(valid_wav())
 
         self.assertEqual(status, 500)
         self.assertEqual(payload, {"error": "transcription failed; retry later"})
         self.assertNotIn("private", json.dumps(payload))
+        log_record = json.loads(log_output.getvalue())
+        self.assertEqual(log_record["outcome"], "failed")
+        self.assertEqual(log_record["model"], MODEL_ID)
+        self.assertIsInstance(log_record["duration_ms"], int)
+        self.assertNotIn("private model detail", log_output.getvalue())
+        self.assertNotIn("transcript", log_output.getvalue())
         self.assertFalse(self.model.audio_paths[0].exists())
 
     def test_timeout_returns_safe_error_and_cleans_file_after_inference(self) -> None:
@@ -189,10 +209,16 @@ class ServiceTests(unittest.TestCase):
         self.server_thread.start()
         self.port = self.server.server_address[1]
 
-        status, payload = self.post(valid_wav())
+        log_output = io.StringIO()
+        with redirect_stdout(log_output):
+            status, payload = self.post(valid_wav())
 
         self.assertEqual(status, 504)
         self.assertEqual(payload, {"error": "transcription timed out; retry later"})
+        log_record = json.loads(log_output.getvalue())
+        self.assertEqual(log_record["outcome"], "timeout")
+        self.assertEqual(log_record["model"], MODEL_ID)
+        self.assertIsInstance(log_record["duration_ms"], int)
         self.assertTrue(slow_model.started.wait(timeout=1))
         audio_path = slow_model.audio_paths[0]
         self.assertTrue(audio_path.exists(), "in-flight inference must retain its input file")

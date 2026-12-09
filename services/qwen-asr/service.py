@@ -12,6 +12,7 @@ import socket
 import sys
 import tempfile
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import BinaryIO
@@ -120,6 +121,22 @@ def _transcribe(model: object, audio_path: Path) -> str:
     if not isinstance(text, str):
         raise RuntimeError("model returned an invalid result")
     return text
+
+
+def _log_inference(outcome: str, started_at: float) -> None:
+    """Record safe model metadata without request or transcript contents."""
+    print(
+        json.dumps(
+            {
+                "event": "qwen_inference",
+                "outcome": outcome,
+                "model": MODEL_ID,
+                "duration_ms": max(0, int((time.monotonic() - started_at) * 1000)),
+            },
+            separators=(",", ":"),
+        ),
+        flush=True,
+    )
 
 
 class TranscriptionHandler(BaseHTTPRequestHandler):
@@ -312,17 +329,21 @@ class TranscriptionHandler(BaseHTTPRequestHandler):
                 self._send_json(415, {"error": "request body is not a supported audio file"})
                 return
 
+            inference_started_at = time.monotonic()
             inference_future = self.inference_executor.submit(_transcribe, self.asr_model, audio_path)
             try:
                 transcript = inference_future.result(timeout=self.inference_timeout_seconds)
             except concurrent.futures.TimeoutError:
+                _log_inference("timeout", inference_started_at)
                 _cleanup_after_future(inference_future, audio_path)
                 self._send_json(504, {"error": "transcription timed out; retry later"})
                 return
             except Exception:
+                _log_inference("failed", inference_started_at)
                 self._send_json(500, {"error": "transcription failed; retry later"})
                 return
 
+            _log_inference("succeeded", inference_started_at)
             self._send_json(200, {"text": transcript, "model": MODEL_ID})
         except RequestBodyTooLarge:
             self._send_json(413, {"error": "audio file exceeds the 25 MB limit"})

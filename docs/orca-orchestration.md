@@ -1,6 +1,6 @@
 # Panduan koordinator Orca untuk YeziMimo
 
-**Perubahan 2026-10-14:** plan aktif sekarang [B0.10 uji transkripsi Qwen](plans/active-qwen-transcription-trial.md). Paket B0.10 dapat didispatch hanya setelah plan dan kriteria T01–T06 masuk commit dasar. B0.9 tetap terhalang; paket B1.5–B1.8 di bawah belum boleh didispatch. Pemilik meminta pekerja Codex memakai `gpt-6-luna` dengan reasoning `max`. Rahasia, audio, dan transkrip berizin tidak masuk prompt Orca.
+**Status 2026-12-09:** [B0.10 uji transkripsi Qwen](plans/completed/04-qwen-transcription-trial.md) ditutup setelah T01–T05 LULUS; T06 tetap TERHALANG. Belum ada plan aktif baru; jangan dispatch pekerjaan sebelum pemilik memperbarui [penunjuk plan](plans/README.md). B0.9 tetap terhalang; paket B1.5–B1.8 belum boleh didispatch. Rahasia, audio, dan transkrip berizin tidak masuk prompt Orca.
 
 ## Tugas koordinator
 
@@ -18,7 +18,7 @@ Runtime Orca pada host ini terhubung, repo YeziMimo terdaftar, dan checkout utam
 
 Checkout utama masih memiliki perubahan lokal yang belum di-commit. Jangan membuat worktree pekerja dengan asumsi perubahan itu tersedia pada commit dasar. Tinjau setiap file, siapkan commit yang memang disetujui dan diperlukan, lalu periksa isi worktree baru sebelum dispatch. Tidak ada pekerja ASR yang didispatch hanya karena repo dan model SSD tersedia.
 
-Pengguna memilih model dasar Qwen3-ASR-0.6B untuk uji lokal awal. Hasil Colab, artefak SSD, prasyarat layanan, dan paket tugas dengan cakupan serta bukti ada di [persiapan uji Qwen dasar](asr-base-local-trial.md). Pilihan itu tidak menutup B0.9 maupun B1.5–B1.7. Selama plan aktif B0.9, Orca hanya boleh mengoordinasikan pekerjaan B0.9 dan ID temuan yang telah dimasukkan ke plan aktif. Setelah gerbang berpindah, koordinator membuat Run/Task/Dispatch untuk paket B1.5, B1.6, B1.7, lalu B1.8 menurut dependensinya; jangan mengirim dua pekerja mengubah `scripts/worker.ts` atau file service yang sama secara bersamaan.
+Pengguna memilih model dasar Qwen3-ASR-0.6B untuk uji lokal awal. Hasil Colab, artefak SSD, dan prasyarat layanan ada di [persiapan uji Qwen dasar](asr-base-local-trial.md). Uji B0.10 selesai terbatas, sedangkan B0.9 dan B1.5–B1.7 tetap terbuka/terhalang. Karena belum ada plan aktif, jangan dispatch pekerjaan sebelum pemilik memperbarui `docs/plans/README.md` dan menetapkan scope serta bukti penerimaan.
 
 Setelah B0.9 dinilai, koordinator meninjau kegagalan dan keputusan gerbang sebelum mengaktifkan B1.5. Tugas B1.5 adalah discovery serta keputusan alur data; jangan mendelegasikan implementasi ASR B1.8 atau profil konsultasi sebelum dependensinya selesai. Keputusan privasi, organisasi, dan klinis harus berasal dari pihak berwenang, bukan dibuat oleh agen.
 
