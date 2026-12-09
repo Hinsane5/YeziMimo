@@ -1,4 +1,4 @@
-import { buildMeetingMarkdown, buildMeetingText } from "@/lib/meetings/export";
+import { buildMeetingMarkdown, buildMeetingText, type MeetingExportData } from "@/lib/meetings/export";
 import { buildMeetingDocx, buildMeetingPdf } from "@/lib/meetings/export-documents";
 import { isMeetingNotesDraft } from "@/lib/meetings/notes";
 import { parseSpeakerSegments } from "@/lib/meetings/speaker-segments";
@@ -18,10 +18,37 @@ type ExportMeeting = {
 type ExportFormat = "markdown" | "text" | "pdf" | "docx";
 type ExportExtension = "md" | "txt" | "pdf" | "docx";
 
-const SUPPORTED_FORMATS = new Set<string>(["markdown", "text", "pdf", "docx"]);
+type FormatSpec = {
+  contentType: string;
+  extension: ExportExtension;
+  build: (data: MeetingExportData) => string | Uint8Array;
+};
+
+const EXPORT_FORMATS: Record<ExportFormat, FormatSpec> = {
+  markdown: {
+    contentType: "text/markdown; charset=utf-8",
+    extension: "md",
+    build: buildMeetingMarkdown,
+  },
+  text: {
+    contentType: "text/plain; charset=utf-8",
+    extension: "txt",
+    build: buildMeetingText,
+  },
+  pdf: {
+    contentType: "application/pdf",
+    extension: "pdf",
+    build: buildMeetingPdf,
+  },
+  docx: {
+    contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    extension: "docx",
+    build: buildMeetingDocx,
+  },
+};
 
 function isExportFormat(value: string | null): value is ExportFormat {
-  return value !== null && SUPPORTED_FORMATS.has(value);
+  return value !== null && Object.hasOwn(EXPORT_FORMATS, value);
 }
 
 export type MeetingExportDependencies = {
@@ -71,32 +98,13 @@ export function createMeetingExportHandler(dependencies: MeetingExportDependenci
         speakerSegments,
       };
 
-      let body: string | Uint8Array;
-      let contentType: string;
-      let extension: ExportExtension;
-
-      if (format === "markdown") {
-        body = buildMeetingMarkdown(exportData);
-        contentType = "text/markdown; charset=utf-8";
-        extension = "md";
-      } else if (format === "text") {
-        body = buildMeetingText(exportData);
-        contentType = "text/plain; charset=utf-8";
-        extension = "txt";
-      } else if (format === "pdf") {
-        body = buildMeetingPdf(exportData);
-        contentType = "application/pdf";
-        extension = "pdf";
-      } else {
-        body = buildMeetingDocx(exportData);
-        contentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-        extension = "docx";
-      }
+      const spec = EXPORT_FORMATS[format];
+      const body = spec.build(exportData);
 
       return new Response(body as BodyInit, {
         headers: {
-          "Content-Type": contentType,
-          "Content-Disposition": makeFilename(data.title, extension),
+          "Content-Type": spec.contentType,
+          "Content-Disposition": makeFilename(data.title, spec.extension),
           "Cache-Control": "private, no-store",
           "X-Content-Type-Options": "nosniff",
         },

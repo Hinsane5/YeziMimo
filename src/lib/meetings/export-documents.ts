@@ -85,6 +85,18 @@ function escapePdfLiteral(input: string): string {
     .replace(/\)/g, "\\)");
 }
 
+function pushLongWord(word: string, maxChars: number, lines: string[]): string {
+  for (let i = 0; i < word.length; i += maxChars) {
+    const slice = word.slice(i, i + maxChars);
+    if (slice.length === maxChars) {
+      lines.push(slice);
+    } else {
+      return slice;
+    }
+  }
+  return "";
+}
+
 function wrapText(text: string, maxChars: number): string[] {
   const clean = sanitizePdfText(text).trim();
   if (!clean) return [""];
@@ -94,18 +106,7 @@ function wrapText(text: string, maxChars: number): string[] {
 
   for (const word of words) {
     if (!current) {
-      if (word.length <= maxChars) {
-        current = word;
-      } else {
-        for (let i = 0; i < word.length; i += maxChars) {
-          const slice = word.slice(i, i + maxChars);
-          if (slice.length === maxChars) {
-            lines.push(slice);
-          } else {
-            current = slice;
-          }
-        }
-      }
+      current = word.length <= maxChars ? word : pushLongWord(word, maxChars, lines);
       continue;
     }
 
@@ -113,19 +114,7 @@ function wrapText(text: string, maxChars: number): string[] {
       current = `${current} ${word}`;
     } else {
       lines.push(current);
-      if (word.length <= maxChars) {
-        current = word;
-      } else {
-        current = "";
-        for (let i = 0; i < word.length; i += maxChars) {
-          const slice = word.slice(i, i + maxChars);
-          if (slice.length === maxChars) {
-            lines.push(slice);
-          } else {
-            current = slice;
-          }
-        }
-      }
+      current = word.length <= maxChars ? word : pushLongWord(word, maxChars, lines);
     }
   }
 
