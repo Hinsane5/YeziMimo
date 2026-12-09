@@ -1,7 +1,7 @@
 import { MEETING_NOTES_JSON_SCHEMA, parseMeetingNotesDraft, type MeetingNotesDraft } from "../meetings/notes";
 
 export const DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434/api/chat";
-export const DEFAULT_OLLAMA_NOTES_MODEL = "llama3.2";
+export const DEFAULT_OLLAMA_NOTES_MODEL = "medgemma2";
 
 export type OllamaMeetingNotesInput = {
   url: string;

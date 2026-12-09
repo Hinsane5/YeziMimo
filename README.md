@@ -29,7 +29,7 @@ YeziMimo adalah aplikasi web untuk mengubah rekaman percakapan menjadi transkrip
 - Next.js App Router, TypeScript, dan Tailwind CSS untuk web dan API.
 - Browser `getUserMedia()` dan `MediaRecorder` untuk merekam audio mikrofon.
 - Supabase Auth, PostgreSQL, dan private Storage untuk akun, data rapat, dan rekaman.
-- **MVP saat ini (lokal tanpa OpenAI):** service privat loopback `Qwen3-ASR-0.6B` untuk transkrip (uji lokal awal, bukan pilihan produksi B1.6); Ollama lokal loopback (default `llama3.2`, B0.9 diuji `qwen2.5:0.5b`) dengan JSON schema ketat untuk draf notulen. Adapter OpenAI lama telah dihapus dari repositori.
+- **MVP saat ini (lokal tanpa OpenAI):** arahan terbaru ([ADR 0003](docs/adr/0003-medgemma2-ollama-unified-asr-and-notes.md)) menggunakan **Ollama `medgemma2` (E4B)** secara terpadu untuk ASR (`src/lib/worker/ollama-transcription.ts`) dan draf notulen (`OLLAMA_NOTES_MODEL=medgemma2`, bobot lokal disimpan di `/Volumes/HowSSD/Model/ollama`, atau dapat dijalankan di Google Colab T4 via tunnel loopback untuk data sintetis/berizin). Jalur `Qwen3-ASR-0.6B` historis tetap tersedia sebagai referensi uji B0.10. Adapter OpenAI lama telah dihapus dari repositori.
 - **Roadmap:** model ASR open-source yang di-host dan di-fine-tune sendiri; framework, model dasar, dan compute dipilih melalui benchmark sebelum implementasi.
 - Node.js worker terpisah untuk memproses antrean transkripsi dan pembuatan notulen.
 
