@@ -19,11 +19,24 @@ export class OllamaTranscriptionError extends Error {
   }
 }
 
-const ASR_SYSTEM_INSTRUCTIONS = [
-  "Transkripsikan rekaman audio berikut secara verbatim dalam Bahasa Indonesia.",
+const ASR_PROMPT = [
+  "Transkripsikan rekaman audio ini secara verbatim dalam Bahasa Indonesia.",
   "Jangan meringkas, menerjemahkan, atau menyisipkan kata atau istilah medis yang tidak diucapkan.",
   "Kembalikan hanya teks transkrip mentah tanpa komentar tambahan.",
 ].join(" ");
+
+function toOpenAiCompletionsUrl(ollamaChatUrl: string): string {
+  const normalized = normalizeOllamaUrl(ollamaChatUrl);
+  return normalized.replace(/\/api\/chat$/, "/v1/chat/completions");
+}
+
+function inferAudioFormat(mimeType: string): string {
+  const lower = mimeType.toLowerCase();
+  if (lower.includes("mpeg") || lower.includes("mp3")) return "mp3";
+  if (lower.includes("mp4") || lower.includes("m4a")) return "mp4";
+  if (lower.includes("webm")) return "webm";
+  return "wav";
+}
 
 export async function requestOllamaTranscription(
   input: OllamaTranscriptionInput,
@@ -33,33 +46,42 @@ export async function requestOllamaTranscription(
     throw new OllamaTranscriptionError();
   }
 
-  let normalizedUrl: string;
+  let endpointUrl: string;
   try {
-    normalizedUrl = normalizeOllamaUrl(input.url);
+    endpointUrl = toOpenAiCompletionsUrl(input.url);
   } catch {
     throw new OllamaTranscriptionError();
   }
 
   const audioBase64 = Buffer.from(input.audio).toString("base64");
   const model = input.model.trim();
+  const format = inferAudioFormat(input.mimeType);
 
   let response: Response;
   try {
-    response = await fetcher(normalizedUrl, {
+    response = await fetcher(endpointUrl, {
       method: "POST",
       headers: {
         "content-type": "application/json",
       },
       body: JSON.stringify({
         model,
-        stream: false,
-        options: { temperature: 0 },
+        temperature: 0,
+        max_tokens: 1024,
+        reasoning_effort: "none",
         messages: [
-          { role: "system", content: ASR_SYSTEM_INSTRUCTIONS },
           {
             role: "user",
-            content: "Transkripsikan audio ini.",
-            audio: [audioBase64],
+            content: [
+              { type: "text", text: ASR_PROMPT },
+              {
+                type: "input_audio",
+                input_audio: {
+                  data: audioBase64,
+                  format,
+                },
+              },
+            ],
           },
         ],
       }),
@@ -79,18 +101,18 @@ export async function requestOllamaTranscription(
     if (
       typeof payload === "object" &&
       payload !== null &&
-      "message" in payload &&
-      typeof payload.message === "object" &&
-      payload.message !== null &&
-      "content" in payload.message &&
-      typeof payload.message.content === "string" &&
-      payload.message.content.trim()
+      "choices" in payload &&
+      Array.isArray(payload.choices) &&
+      payload.choices.length > 0
     ) {
-      return {
-        text: payload.message.content.trim(),
-        model,
-        segments: null,
-      };
+      const first = payload.choices[0] as { message?: { content?: unknown } };
+      if (typeof first?.message?.content === "string" && first.message.content.trim()) {
+        return {
+          text: first.message.content.trim(),
+          model,
+          segments: null,
+        };
+      }
     }
   } catch {
     throw new OllamaTranscriptionError();

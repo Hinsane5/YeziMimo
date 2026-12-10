@@ -7,16 +7,20 @@ import {
 } from "../src/lib/worker/ollama-transcription";
 
 describe("requestOllamaTranscription", () => {
-  it("sends base64 audio to loopback Ollama /api/chat using medgemma2", async () => {
+  it("sends input_audio to loopback Ollama /v1/chat/completions with reasoning_effort none", async () => {
     let capturedUrl = "";
     let capturedModel: unknown = null;
+    let capturedReasoning: unknown = null;
 
     const fakeFetch: typeof fetch = async (input, init) => {
       capturedUrl = String(input);
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
       capturedModel = body.model;
+      capturedReasoning = body.reasoning_effort;
       return new Response(
-        JSON.stringify({ message: { content: "  selamat pagi rapat dimulai  " } }),
+        JSON.stringify({
+          choices: [{ message: { content: "  selamat pagi rapat dimulai  " } }],
+        }),
         { status: 200, headers: { "content-type": "application/json" } },
       );
     };
@@ -32,8 +36,9 @@ describe("requestOllamaTranscription", () => {
       fakeFetch,
     );
 
-    assert.equal(capturedUrl, "http://127.0.0.1:11434/api/chat");
+    assert.equal(capturedUrl, "http://127.0.0.1:11434/v1/chat/completions");
     assert.equal(capturedModel, "medgemma2");
+    assert.equal(capturedReasoning, "none");
     assert.equal(result.text, "selamat pagi rapat dimulai");
     assert.equal(result.model, "medgemma2");
     assert.equal(result.segments, null);
