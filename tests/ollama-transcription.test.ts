@@ -5,6 +5,10 @@ import {
   OllamaTranscriptionError,
   requestOllamaTranscription,
 } from "../src/lib/worker/ollama-transcription";
+import {
+  createOllamaWorkerDependencies,
+  type SupabaseWorkerClient,
+} from "../src/lib/worker/worker-runtime";
 
 describe("requestOllamaTranscription", () => {
   it("sends input_audio to loopback Ollama /v1/chat/completions with reasoning_effort none", async () => {
@@ -65,5 +69,63 @@ describe("requestOllamaTranscription", () => {
       OllamaTranscriptionError,
     );
     assert.equal(called, false);
+  });
+});
+
+describe("createOllamaWorkerDependencies", () => {
+  it("downloads owner-scoped audio and transcribes via loopback Ollama medgemma2", async () => {
+    const audioBytes = new Uint8Array([82, 73, 70, 70, 1, 2, 3, 4]);
+    const fakeSupabase: SupabaseWorkerClient = {
+      async rpc() {
+        return { data: true, error: null };
+      },
+      storage: {
+        from() {
+          return {
+            async download(path: string) {
+              assert.equal(path, "owner-1/meeting-1/audio");
+              return { data: new Blob([audioBytes]), error: null };
+            },
+            async remove() {
+              return { error: null };
+            },
+          };
+        },
+      },
+    };
+
+    const fakeFetch: typeof fetch = async (input) => {
+      assert.equal(String(input), "http://127.0.0.1:11434/v1/chat/completions");
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: "hasil transkrip medgemma2" } }] }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    };
+
+    const deps = createOllamaWorkerDependencies(
+      fakeSupabase,
+      "http://127.0.0.1:11434/api/chat",
+      "medgemma2",
+      fakeFetch,
+    );
+
+    const result = await deps.transcribe(
+      {
+        jobId: "job-1",
+        meetingId: "meeting-1",
+        ownerId: "owner-1",
+        audioPath: "owner-1/meeting-1/audio",
+        audioMime: "audio/wav",
+        audioSize: audioBytes.byteLength,
+        attempts: 1,
+        leaseToken: "lease-1",
+      },
+      new AbortController().signal,
+    );
+
+    assert.deepEqual(result, {
+      text: "hasil transkrip medgemma2",
+      speakerSegments: null,
+    });
   });
 });

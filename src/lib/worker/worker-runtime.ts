@@ -9,6 +9,7 @@ import {
 } from "./audio-chunking";
 import { processNextPendingAudioDeletion, type PendingAudioDeletion } from "./audio-cleanup";
 import { requestOllamaMeetingNotes } from "./ollama-summary";
+import { requestOllamaTranscription } from "./ollama-transcription";
 import { requestQwenTranscription, type QwenTranscriptionResult } from "./qwen-transcription";
 import type {
   SummaryJob,
@@ -215,6 +216,73 @@ export function createWorkerDependencies(
       return data;
     },
     log: workerLog,
+  };
+}
+
+export function createOllamaWorkerDependencies(
+  supabase: SupabaseWorkerClient,
+  ollamaUrl: string,
+  ollamaAsrModel: string,
+  fetcher: typeof fetch = fetch,
+  workerLog: NonNullable<WorkerDependencies["log"]> = log,
+  audioSplitter: AudioSplitter = splitAudioWithFfmpeg,
+): WorkerDependencies {
+  const base = createWorkerDependencies(supabase, "", "", fetcher, workerLog, audioSplitter);
+  return {
+    ...base,
+    async transcribe(job, signal) {
+      const expectedPath = `${job.ownerId}/${job.meetingId}/audio`;
+      if (
+        job.audioPath !== expectedPath || !ALLOWED_AUDIO_MIME_TYPES.has(job.audioMime) ||
+        job.audioSize <= 0 || job.audioSize > MAX_AUDIO_BYTES
+      ) {
+        throw new Error("invalid_audio_metadata");
+      }
+
+      const { data: audio, error } = await supabase.storage.from(AUDIO_BUCKET).download(job.audioPath);
+      if (error || !audio || audio.size !== job.audioSize || audio.size <= 0 || audio.size > MAX_AUDIO_BYTES) {
+        throw new Error("audio_unavailable");
+      }
+      if (signal.aborted) throw new Error("lease_lost");
+
+      const transcribeBuffer = (mimeType: string, buffer: ArrayBuffer): Promise<QwenTranscriptionResult> =>
+        requestOllamaTranscription({
+          url: ollamaUrl,
+          model: ollamaAsrModel,
+          mimeType,
+          audio: buffer,
+          signal,
+        }, fetcher);
+
+      const audioBuffer = await audio.arrayBuffer();
+      if (audio.size <= CHUNK_THRESHOLD_BYTES) {
+        const result = await transcribeBuffer(job.audioMime, audioBuffer);
+        return { text: result.text, speakerSegments: result.segments };
+      }
+
+      const chunks = await audioSplitter({
+        audio: audioBuffer,
+        mimeType: job.audioMime,
+        chunkDurationSeconds: 28,
+        overlapSeconds: 2,
+        signal,
+      });
+      if (chunks.length === 0) throw new Error("empty_audio_chunks");
+
+      const pieces: ChunkTranscriptionPiece[] = [];
+      for (const chunk of chunks) {
+        if (signal.aborted) throw new Error("lease_lost");
+        const result = await transcribeBuffer(chunk.mimeType, chunk.audio);
+        pieces.push({
+          index: chunk.index,
+          startSeconds: chunk.startSeconds,
+          text: result.text,
+          speakerSegments: result.segments,
+        });
+      }
+
+      return mergeChunkTranscriptions(pieces);
+    },
   };
 }
 
