@@ -10,8 +10,8 @@ const steps = [
   },
   {
     number: "02",
-    title: "Transkrip & draf notulen lokal",
-    description: "Worker meneruskan audio ke Qwen ASR lokal, lalu menyusun draf notulen via Ollama lokal.",
+    title: "Transkrip & draf notulen MedGemma 2",
+    description: "Worker memproses audio melalui Ollama MedGemma 2 (E4B) untuk transkrip verbatim dan draf notulen terstruktur.",
   },
   {
     number: "03",
@@ -48,23 +48,28 @@ export default function Home() {
         </a>
         <div className="topbar-note">
           <span className="topbar-dot" />
-          <span>Mode lokal · Qwen + Ollama</span>
+          <span>AI Privat · Ollama MedGemma 2 (E4B)</span>
         </div>
-        <a className="topbar-action" href="/login">Masuk <span aria-hidden="true">↗</span></a>
+        <a className="topbar-action" href="/login">Masuk</a>
       </header>
 
       <section className="hero" id="beranda" aria-labelledby="hero-title">
         <div className="hero-copy">
-          <div className="eyebrow"><span className="eyebrow-line" /> AI LOKAL · TANPA OPENAI</div>
+          <div className="eyebrow"><span className="eyebrow-line" /> AI PRIVAT · TANPA OPENAI</div>
           <h1 id="hero-title">Ubah audio menjadi<br /><span>transkrip dan draf notulen.</span></h1>
           <p className="hero-description">
-            Unggah atau rekam audio rapat untuk diproses secara lokal dengan Qwen ASR dan Ollama.
-            Hasilnya berupa draf transkrip dan notulen yang bisa diperiksa, diedit, dan diunduh.
+            Unggah atau rekam audio rapat untuk diproses secara privat dengan Ollama MedGemma 2 (E4B).
+            Hasilnya berupa draf transkrip dan notulen dengan kutipan bukti yang bisa diperiksa, diedit, dan diunduh.
           </p>
-          <a className="primary-link" href="#cara-kerja">
-            Lihat alur kerja <span aria-hidden="true">↓</span>
-          </a>
-          <p className="hero-footnote">Rapat tetap berlangsung di tempatmu, bukan di YeziMimo.</p>
+          <div className="hero-actions">
+            <a className="primary-link" href="/meetings">
+              Buka ruang rapat <span aria-hidden="true">→</span>
+            </a>
+            <a className="secondary-link" href="#cara-kerja">
+              Lihat alur kerja
+            </a>
+          </div>
+          <p className="hero-footnote">Semua keluaran AI adalah draf untuk ditinjau manusia, bukan rekam medis resmi.</p>
         </div>
 
         <aside className="status-card" aria-labelledby="status-title">
@@ -92,7 +97,7 @@ export default function Home() {
                 <div className="service-state"><StatusMark ready={configuration.supabase.ready} />{configuration.supabase.ready ? "Variabel lengkap" : "Variabel kurang"}</div>
               </div>
               <div className="service-row">
-                <div className="service-name"><span className="service-symbol">Q</span><span>Worker Qwen ASR & Ollama</span></div>
+                <div className="service-name"><span className="service-symbol">M</span><span>Worker Ollama MedGemma 2</span></div>
                 <div className="service-state"><StatusMark ready={configuration.worker.ready} />{configuration.worker.ready ? "Variabel lengkap" : "Variabel kurang"}</div>
               </div>
             </div>
@@ -128,7 +133,6 @@ export default function Home() {
           {steps.map((step) => (
             <article className="step-card" key={step.number}>
               <span className="step-number">{step.number}</span>
-              <span className="step-arrow" aria-hidden="true">↗</span>
               <h3>{step.title}</h3>
               <p>{step.description}</p>
             </article>
@@ -142,7 +146,7 @@ export default function Home() {
           <span>yezi<span className="brand-soft">mimo</span></span>
         </a>
         <p>Audio masuk, transkrip dan draf notulen siap ditinjau.</p>
-        <span className="footer-version">MVP LOKAL · QWEN + OLLAMA</span>
+        <span className="footer-version">AI PRIVAT · OLLAMA MEDGEMMA 2 (E4B)</span>
       </footer>
     </main>
   );
