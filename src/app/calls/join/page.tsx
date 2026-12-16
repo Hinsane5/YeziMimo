@@ -12,7 +12,7 @@ export default async function JoinCallPage({ searchParams }: JoinCallPageProps) 
     <main className="mx-auto max-w-2xl px-4 py-10">
       <section className="detail-card space-y-4" aria-labelledby="join-call-title">
         <p className="eyebrow">
-          <span className="eyebrow-line" /> PANGGILAN DALAM APLIKASI
+          PANGGILAN DALAM APLIKASI
         </p>
         <h1 id="join-call-title">Gabung ruang panggilan YeziMimo</h1>
         {inviteToken ? (

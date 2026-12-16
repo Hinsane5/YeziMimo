@@ -55,7 +55,7 @@ export default function Home() {
 
       <section className="hero" id="beranda" aria-labelledby="hero-title">
         <div className="hero-copy">
-          <div className="eyebrow"><span className="eyebrow-line" /> AI PRIVAT · TANPA OPENAI</div>
+          <div className="eyebrow">AI PRIVAT · TANPA OPENAI</div>
           <h1 id="hero-title">Ubah audio menjadi<br /><span>transkrip dan draf notulen.</span></h1>
           <p className="hero-description">
             Unggah atau rekam audio rapat untuk diproses secara privat dengan Ollama MedGemma 2 (E4B).
@@ -124,7 +124,7 @@ export default function Home() {
       <section className="workflow" id="cara-kerja" aria-labelledby="workflow-title">
         <div className="section-heading">
           <div>
-            <p className="eyebrow"><span className="eyebrow-line" /> ALUR YANG SEDERHANA</p>
+            <p className="eyebrow">ALUR YANG SEDERHANA</p>
             <h2 id="workflow-title">Dari audio ke transkrip dan draf notulen.</h2>
           </div>
           <p className="section-aside">Semua keluaran AI adalah draf yang perlu ditinjau dan dapat diedit sebelum diunduh.</p>

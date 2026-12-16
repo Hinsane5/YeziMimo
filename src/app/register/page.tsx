@@ -32,7 +32,7 @@ export default async function RegisterPage({ searchParams }: RegisterPageProps) 
       </Link>
 
       <section className="auth-card" aria-labelledby="register-title">
-        <p className="eyebrow"><span className="eyebrow-line" /> BUAT AKUN BARU</p>
+        <p className="eyebrow">BUAT AKUN BARU</p>
         <h1 id="register-title">Daftar ke YeziMimo</h1>
         <p className="auth-description">
           Masukkan email dan kata sandi untuk langsung membuat akun dan masuk ke ruang rapat.

@@ -44,7 +44,7 @@ export default async function MeetingsPage({ searchParams }: MeetingsPageProps) 
 
   return (
     <section className="private-content" aria-labelledby="meetings-title">
-      <p className="eyebrow"><span className="eyebrow-line" /> AREA PRIBADI</p>
+      <p className="eyebrow">AREA PRIBADI</p>
       <h1 id="meetings-title">Ruang rapatmu</h1>
 
       {params.status === "deleted" ? <p className="success-message" role="status">Data rapat berhasil dihapus.</p> : null}
@@ -66,7 +66,7 @@ export default async function MeetingsPage({ searchParams }: MeetingsPageProps) 
 
       <div className="meeting-list-heading">
         <div>
-          <p className="eyebrow"><span className="eyebrow-line" /> ARSIP</p>
+          <p className="eyebrow">ARSIP</p>
           <h2>Daftar rapat</h2>
         </div>
         <span className="meeting-count">{meetings.length} rapat</span>

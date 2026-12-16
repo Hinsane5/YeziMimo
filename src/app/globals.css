@@ -31,7 +31,6 @@ a { color: inherit; text-decoration: none; }
 .hero { position: relative; display: grid; grid-template-columns: 1.08fr .92fr; gap: 8%; align-items: center; min-height: 574px; padding: 53px 0 61px; }
 .hero::before { content: ""; position: absolute; z-index: -1; width: 520px; height: 520px; left: -310px; top: -50px; border: 1px solid rgba(36,124,101,.09); border-radius: 50%; box-shadow: 0 0 0 40px rgba(36,124,101,.018), 0 0 0 80px rgba(36,124,101,.015); }
 .eyebrow { display: flex; align-items: center; gap: 10px; margin: 0 0 23px; color: #638277; font-size: 10px; font-weight: 700; letter-spacing: .16em; }
-.eyebrow-line { width: 22px; height: 1px; background: #8bad9e; }
 h1 { max-width: 600px; margin: 0; color: #183e38; font-family: Georgia, "Times New Roman", serif; font-size: clamp(43px, 5.1vw, 69px); font-weight: 400; letter-spacing: -.065em; line-height: 1.07; }
 .hero h1 span { color: #779c8e; }
 .hero-description { max-width: 455px; margin: 25px 0 24px; color: #637a73; font-size: 15px; line-height: 1.8; }

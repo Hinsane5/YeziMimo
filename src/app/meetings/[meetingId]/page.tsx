@@ -85,7 +85,7 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
         <>
           <div className="meeting-detail-heading">
             <div>
-              <p className="eyebrow"><span className="eyebrow-line" /> RUANG RAPAT</p>
+              <p className="eyebrow">RUANG RAPAT</p>
               <h1 id="meeting-detail-title">{meeting.title}</h1>
               <p className="meeting-date-detail">{new Date(`${meeting.meeting_date}T00:00:00Z`).toLocaleDateString("id-ID", { dateStyle: "long", timeZone: "UTC" })}</p>
             </div>
@@ -103,7 +103,7 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
 
           <div className="meeting-detail-grid">
             <section className="detail-card" aria-labelledby="audio-title">
-              <p className="eyebrow"><span className="eyebrow-line" /> REKAMAN</p>
+              <p className="eyebrow">REKAMAN</p>
               <h2 id="audio-title">Audio rapat</h2>
               {meeting.audio_path ? (
                 <p>File audio tersimpan secara privat{meeting.audio_size ? ` · ${(meeting.audio_size / (1024 * 1024)).toFixed(1)} MB` : ""}.</p>
@@ -112,14 +112,14 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
                   <p className="audio-card-intro">Rekam percakapan melalui mikrofon atau pilih file untuk ditinjau sebelum diunggah.</p>
                   <AudioCapturePanel meetingId={meeting.id} />
                   <hr className="my-6 border-neutral-200" />
-                  <p className="eyebrow"><span className="eyebrow-line" /> PANGGILAN DALAM APLIKASI (B1.4)</p>
+                  <p className="eyebrow">PANGGILAN DALAM APLIKASI</p>
                   <h3 className="text-base font-semibold">Ruang panggilan suara/video</h3>
                   <InAppCallPanel participantRole="host" meetingId={meeting.id} />
                 </>
               )}
             </section>
             <section className="detail-card" aria-labelledby="transcript-title">
-              <p className="eyebrow"><span className="eyebrow-line" /> TRANSKRIP</p>
+              <p className="eyebrow">TRANSKRIP</p>
               <h2 id="transcript-title">Transkrip rapat</h2>
               {meeting.raw_transcript !== null ? (
                 <TranscriptEditor
@@ -141,7 +141,7 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
             </section>
             {rawSpeakerSegments ? (
               <section className="detail-card detail-card-wide" aria-labelledby="speakers-title">
-                <p className="eyebrow"><span className="eyebrow-line" /> PEMBICARA</p>
+                <p className="eyebrow">PEMBICARA</p>
                 <h2 id="speakers-title">Segmen pembicara</h2>
                 <SpeakerSegmentsEditor
                   meetingId={meeting.id}
@@ -152,7 +152,7 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
             ) : null}
             {shouldShowMeetingNotes(meeting.notes_json, meeting.error_code, transcriptOnlyResult) ? (
               <section className="detail-card detail-card-wide" aria-labelledby="notes-title">
-                <p className="eyebrow"><span className="eyebrow-line" /> NOTULEN</p>
+                <p className="eyebrow">NOTULEN</p>
                 <h2 id="notes-title">Draf notulen</h2>
                 {isMeetingNotesDraft(meeting.notes_json) ? (
                   <div className="notes-editor-wrap">

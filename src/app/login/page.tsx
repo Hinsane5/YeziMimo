@@ -30,7 +30,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       </Link>
 
       <section className="auth-card" aria-labelledby="login-title">
-        <p className="eyebrow"><span className="eyebrow-line" /> RUANG RAPAT PRIBADIMU</p>
+        <p className="eyebrow">RUANG RAPAT PRIBADIMU</p>
         <h1 id="login-title">Masuk ke YeziMimo</h1>
         <p className="auth-description">Gunakan email dan kata sandi akun Supabase milikmu.</p>
 
