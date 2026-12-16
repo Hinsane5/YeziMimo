@@ -255,8 +255,9 @@ export function createOllamaWorkerDependencies(
         }, fetcher);
 
       const audioBuffer = await audio.arrayBuffer();
-      if (audio.size <= CHUNK_THRESHOLD_BYTES) {
-        const result = await transcribeBuffer(job.audioMime, audioBuffer);
+      const isAlreadyWav = job.audioMime === "audio/wav" || job.audioMime === "audio/x-wav";
+      if (isAlreadyWav && audio.size <= 960_000) {
+        const result = await transcribeBuffer("audio/wav", audioBuffer);
         return { text: result.text, speakerSegments: result.segments };
       }
 
