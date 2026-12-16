@@ -51,6 +51,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             {query.status === "signed-out" && (
               <p className="auth-success" role="status">Kamu sudah keluar dari akun.</p>
             )}
+            {query.status === "registered" && (
+              <p className="auth-success" role="status">Akun berhasil dibuat. Silakan masuk dengan email dan kata sandi kamu.</p>
+            )}
             {query.error && errorMessages[query.error] && (
               <p className="auth-error" role="alert">{errorMessages[query.error]}</p>
             )}
@@ -67,6 +70,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           </>
         )}
 
+        <p style={{ marginTop: "20px", fontSize: "13px", color: "#5b7169" }}>
+          Belum punya akun?{" "}
+          <Link href="/register" style={{ color: "#175c4c", fontWeight: 700, textDecoration: "underline" }}>
+            Daftar di sini
+          </Link>
+        </p>
         <Link className="auth-home-link" href="/">Kembali ke beranda</Link>
       </section>
     </main>
