@@ -97,7 +97,7 @@ h1 { max-width: 600px; margin: 0; color: #183e38; font-family: Georgia, "Times N
 .auth-form label { margin-top: 9px; color: #33463a; font-size: 12px; font-weight: 700; }
 .auth-form input { width: 100%; padding: 13px 14px; border: 1px solid #dfe4dc; border-radius: 10px; outline: none; background: #fcfdfb; color: #1d3225; font: inherit; font-size: 14px; }
 .auth-form input:focus { border-color: #78977b; box-shadow: 0 0 0 3px rgba(91, 137, 99, .13); }
-.primary-button { min-height: 48px; margin-top: 14px; border: 0; border-radius: 10px; background: #264b35; color: #fff; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; transition: background .18s ease; }
+.primary-button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 14px; padding: 10px 20px; border: 0; border-radius: 10px; background: #264b35; color: #fff; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; transition: background .18s ease; }
 .primary-button:hover { background: #1d3c2a; }
 .auth-error, .auth-success { margin: 0 0 20px; padding: 12px 14px; border-radius: 10px; font-size: 12px; line-height: 1.55; }
 .auth-error { background: #fff3ef; color: #8b3e2f; }
