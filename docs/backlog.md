@@ -15,6 +15,7 @@ Urutan B0 adalah MVP. Nomor menunjukkan urutan dan dependensi, bukan status. Kri
 | B0.8 | Kegagalan, retry, dan penghapusan tuntas | Job gagal bisa dicoba ulang; penghapusan membersihkan data/file | B0.5–B0.7 | 03 |
 | B0.9 | Verifikasi penerimaan dengan layanan sungguhan | S01–S06 dinilai dengan contoh audio dan hasil dicatat | B0.0–B0.8, kredensial layanan | [Ditutup parsial: S01/S04/S05/S06 LULUS; S02/S03 TERHALANG](plans/active-mvp-acceptance.md) |
 | B0.10 | Uji terbatas transkripsi Qwen dasar melalui aplikasi, tanpa OpenAI | Audio sintetis/berizin diproses oleh service privat Qwen3-ASR-0.6B; transkrip mentah dan edit terpisah; status, retry, isolasi, serta bukti uji T01–T06 dicatat tanpa membuat notulen | B0.4, B0.5, B0.8, proyek Supabase uji; tidak menggantikan gerbang B0.9 | [Ditutup; T01–T05 LULUS, T06 TERHALANG](plans/completed/04-qwen-transcription-trial.md) |
+| B0.11 | Hapus banner diagnostik konfigurasi dari halaman beranda | Beranda tidak lagi menampilkan banner yang menyebut nama variabel lingkungan yang belum tersedia atau kebutuhan token worker; pemeriksaan konfigurasi server tetap berlaku | B0.0 | [Aktif](plans/active-b0.11-homepage-config-notice.md) · [Issue #20](https://github.com/Hinsane5/YeziMimo/issues/20) |
 
 **Perubahan tujuan uji 2026-10-14:** pemilik memilih B0.10 sebagai uji aplikasi transkripsi saja tanpa OpenAI. B0.9 tetap `TERHALANG` sebagai penerimaan MVP lama; S01–S06 tidak diubah menjadi lulus atau diam-diam diganti. B0.10 bukan implementasi B1.8 dan tidak membuka data kesehatan, fine-tuning, atau pilot.
 

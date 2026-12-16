@@ -101,15 +101,6 @@ export default function Home() {
                 <div className="service-state"><StatusMark ready={configuration.worker.ready} />{configuration.worker.ready ? "Variabel lengkap" : "Variabel kurang"}</div>
               </div>
             </div>
-            {!isReady && (
-              <div className="setup-hint" id="konfigurasi">
-                <span className="setup-hint-icon" aria-hidden="true">i</span>
-                <p>
-                  Variabel yang belum tersedia: {[...configuration.supabase.missingVariables, ...configuration.worker.missingVariables].join(", ")}.
-                  Worker memerlukan SUPABASE_SERVICE_ROLE_KEY dan QWEN_ASR_SERVICE_TOKEN; QWEN_ASR_URL memakai alamat loopback secara default.
-                </p>
-              </div>
-            )}
             {isReady && (
               <div className="setup-hint setup-hint-ready" id="konfigurasi">
                 <span className="setup-hint-icon" aria-hidden="true">i</span>

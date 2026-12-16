@@ -2,6 +2,10 @@
 
 Dokumen ini menjelaskan perilaku MVP. ID F mengacu ke [PRD](prd.md); ID B mengacu ke [backlog](backlog.md).
 
+## B0.11 — Status konfigurasi di halaman beranda
+
+Beranda boleh menunjukkan status setup secara umum, tetapi ketika konfigurasi belum lengkap tidak menampilkan banner yang merinci nama variabel lingkungan yang hilang atau token worker yang diperlukan. Pemeriksaan konfigurasi dan penolakan di server tetap menjadi otoritas; dokumentasi pengembangan tetap menjelaskan variabel yang harus diisi.
+
 ## Status runtime saat ini (2026-12-09) dan riwayat uji B0.10 (2026-10-14)
 
 **Runtime rapat umum saat ini (2026-12-09):** aplikasi memproses transkripsi melalui service lokal loopback `Qwen3-ASR-0.6B` dan menyusun draf notulen melalui Ollama lokal loopback (default `llama3.2`; B0.9 diuji `qwen2.5:0.5b`) tanpa `OPENAI_API_KEY`. [Penerimaan S01–S06](manual-acceptance.md) ditutup parsial: S01, S04, S05, dan S06 `LULUS`; S02 dan S03 tetap `TERHALANG`.
