@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { DeleteMeetingForm } from "@/app/meetings/DeleteMeetingForm";
 import { AudioCapturePanel } from "@/app/meetings/AudioCapturePanel";
 import { InAppCallPanel } from "@/app/meetings/InAppCallPanel";
+import { MeetingAutoRefresh } from "@/app/meetings/MeetingAutoRefresh";
 import { MeetingNotesEditor } from "@/app/meetings/MeetingNotesEditor";
 import { SpeakerSegmentsEditor } from "@/app/meetings/SpeakerSegmentsEditor";
 import { TranscriptEditor } from "@/app/meetings/TranscriptEditor";
@@ -83,6 +84,7 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
         </div>
       ) : (
         <>
+          <MeetingAutoRefresh status={meeting.status} />
           <div className="meeting-detail-heading">
             <div>
               <p className="eyebrow">RUANG RAPAT</p>

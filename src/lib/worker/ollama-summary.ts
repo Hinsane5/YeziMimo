@@ -121,6 +121,7 @@ export async function requestOllamaMeetingNotes(
       body: JSON.stringify({
         model: input.model.trim(),
         stream: false,
+        think: false,
         options: { temperature: 0 },
         format: MEETING_NOTES_JSON_SCHEMA,
         messages: [

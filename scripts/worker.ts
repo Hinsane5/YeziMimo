@@ -74,7 +74,7 @@ async function main() {
     transcriptionDeps,
     createSummaryWorkerDependencies(supabase, ollamaUrl, ollamaNotesModel),
     shutdown.signal,
-    5_000,
+    2_000,
     createAudioCleanupProcessor(supabase),
   );
   log("worker_stopped");
